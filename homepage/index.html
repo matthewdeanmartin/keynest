@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keynest | Run apps with secrets from your keychain or AWS</title>
+    <meta
+      name="description"
+      content="Group environment variables in your OS keyring or AWS Secrets Manager. Use the Keynest CLI and GUI to launch Python apps without a working .env file."
+    />
+    <link rel="canonical" href="https://matthewdeanmartin.github.io/keynest/" />
+    <link rel="icon" href="mark.svg" />
+    <link rel="sitemap" type="application/xml" href="sitemap.xml" />
+    <meta property="og:title" content="Keynest | Run apps with secrets from your keychain or AWS" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://matthewdeanmartin.github.io/keynest/" />
+    <meta
+      property="og:description"
+      content="Group environment variables in your OS keyring or AWS Secrets Manager. Use the Keynest CLI and GUI to launch Python apps without a working .env file."
+    />
+    <meta property="og:image" content="https://matthewdeanmartin.github.io/keynest/preview.png" />
+    <meta property="og:image:alt" content="Keynest | Run apps with secrets from your keychain or AWS" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "keynest",
+        "url": "https://matthewdeanmartin.github.io/keynest/",
+        "description": "Group environment variables in your OS keyring or AWS Secrets Manager. Use the Keynest CLI and GUI to launch Python apps without a working .env file.",
+        "programmingLanguage": "Python",
+        "codeRepository": "https://github.com/matthewdeanmartin/keynest",
+        "sameAs": "https://pypi.org/project/keynest/",
+        "author": { "@type": "Person", "name": "Matthew Dean Martin" }
+      }
+    </script>
+    <link rel="stylesheet" href="homepage.css" />
+    <script>
+      const root = document.documentElement;
+      try {
+        for (const key of ["theme", "mode"])
+          root.dataset[key] = localStorage.getItem("keynest:" + key) || "";
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <strong
+        ><svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 40 40"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 20a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M23 20h14v6m-6-6v4 M3 31q11 12 22 0" /></svg
+        >keynest</strong
+      >
+      <nav aria-label="Project">
+        <a href="https://keynest.readthedocs.io/en/latest/">Read the Docs</a
+        ><a href="https://github.com/matthewdeanmartin/keynest">GitHub</a>
+      </nav>
+      <div hidden id="display">
+        <label
+          >Theme
+          <select id="theme">
+            <option value="default">Iris</option>
+            <option value="alt">Berry</option>
+          </select></label
+        >
+        <label
+          >Mode
+          <select id="mode">
+            <option value="auto">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select></label
+        >
+      </div>
+    </header>
+    <main id="main">
+      <section>
+        <small>Keynest · CLI + desktop GUI · Alpha</small>
+        <h1>Give your app the keys.<br /><em>Keep your shell clean.</em></h1>
+        <p>
+          Store a project’s environment variables together in your OS keyring or AWS Secrets Manager.
+          Launch one process with that named set of values and leave the working .env file behind.
+        </p>
+        <pre><code>uv tool install keynest</code></pre>
+      </section>
+      <figure>
+        <div>
+          <small>Map / my-app/dev</small>
+          <p>DATABASE_URL &nbsp; ••••••</p>
+          <p>LOG_LEVEL &nbsp; info</p>
+        </div>
+        <code>keynest run my-app/dev -- python app.py</code>
+        <div>
+          <small>Child process</small>
+          <p>app.py receives both values</p>
+          <b>Parent shell unchanged</b>
+        </div>
+      </figure>
+      <section class="split">
+        <div>
+          <h2>Make your first map</h2>
+          <p>
+            With Python 3.11 or newer, check your keyring and try a harmless log level first. Open
+            <code>keynest-gui</code> to enter private values so they stay out of shell history.
+          </p>
+          <p>Only launch programs you trust. They can read every value you pass in.</p>
+        </div>
+        <pre><code>keynest health
+keynest set my-app/dev LOG_LEVEL info
+keynest-gui
+keynest run my-app/dev -- python app.py</code></pre>
+      </section>
+    </main>
+    <footer>
+      <a href="https://pypi.org/project/keynest/">PyPI</a
+      ><a href="https://github.com/matthewdeanmartin/keynest/tree/main/docs">Project notes</a
+      ><a href="https://github.com/matthewdeanmartin/keynest">GitHub</a><a href="sitemap.xml">Sitemap</a>
+    </footer>
+    <script>
+      for (const key of ["theme", "mode"]) {
+        const input = document.getElementById(key);
+        if (root.dataset[key]) input.value = root.dataset[key];
+        input.onchange = () => {
+          root.dataset[key] = input.value;
+          try {
+            localStorage.setItem("keynest:" + key, input.value);
+          } catch {}
+        };
+      }
+      document.getElementById("display").hidden = false;
+    </script>
+  </body>
+</html>

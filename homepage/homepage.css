@@ -1,0 +1,266 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f5ff;
+  --ink: #261942;
+  --a: #6240c6;
+  --b: #dcd4ff;
+  --paper: #ffffff;
+}
+:root[data-theme="alt"] {
+  --bg: #fff5f9;
+  --ink: #42172e;
+  --a: #a61755;
+  --b: #ffcce3;
+  --paper: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) {
+    color-scheme: dark;
+    --bg: #17142a;
+    --ink: #f3efff;
+    --a: #c3afff;
+    --b: #433668;
+    --paper: #26203e;
+  }
+  :root[data-theme="alt"]:not([data-mode="light"]) {
+    --bg: #281421;
+    --ink: #ffeef6;
+    --a: #ff9bc5;
+    --b: #672349;
+    --paper: #3e2032;
+  }
+}
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #17142a;
+  --ink: #f3efff;
+  --a: #c3afff;
+  --b: #433668;
+  --paper: #26203e;
+}
+:root[data-theme="alt"][data-mode="dark"] {
+  --bg: #281421;
+  --ink: #ffeef6;
+  --a: #ff9bc5;
+  --b: #672349;
+  --paper: #3e2032;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: auto;
+  width: min(90%, 1140px);
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    1.09rem/1.6 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+header,
+footer,
+nav,
+strong,
+#display:not([hidden]) {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+header,
+footer {
+  padding: 1.45rem 0;
+  font-size: 0.94rem;
+}
+header {
+  border-bottom: 1px solid var(--ink);
+}
+strong {
+  margin-right: auto;
+  font-size: 1.18rem;
+  gap: 0.55rem;
+}
+strong svg {
+  width: 2.35rem;
+  color: var(--a);
+}
+select {
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  padding: 0.35em;
+  border: 1px solid;
+  border-radius: 0.4em;
+  cursor: pointer;
+}
+a {
+  color: var(--a);
+  text-underline-offset: 0.22em;
+  font-weight: 650;
+}
+a:hover {
+  text-decoration-thickness: 3px;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+.skip {
+  position: absolute;
+  left: 5%;
+  top: -10rem;
+  background: var(--paper);
+  padding: 1rem;
+  z-index: 2;
+}
+.skip:focus {
+  top: 1rem;
+}
+h1,
+h2,
+p,
+figure {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(2.55rem, 5.75vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  margin: 0.3em 0;
+}
+h2 {
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  margin-bottom: 0.6em;
+}
+p {
+  max-width: 55ch;
+  margin-bottom: 1em;
+}
+em {
+  font-style: normal;
+  color: var(--a);
+}
+small,
+figcaption {
+  font:
+    bold 0.85rem/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--a);
+}
+pre,
+code {
+  font-family: ui-monospace, Consolas, monospace;
+}
+pre {
+  padding: 1.2rem;
+  background: var(--paper);
+  font-size: 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 4px solid var(--a);
+  margin: 1rem 0;
+}
+section {
+  padding: clamp(2rem, 5vw, 4.5rem) 0;
+}
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 5%;
+}
+.split > * {
+  min-width: 0;
+}
+footer {
+  margin-top: 2rem;
+  border-top: 1px solid;
+}
+summary {
+  font-weight: bold;
+  color: var(--a);
+  cursor: pointer;
+  padding: 1em 0;
+}
+details {
+  border-top: 1px solid;
+}
+section:first-child {
+  text-align: center;
+}
+section:first-child p,
+section:first-child pre {
+  margin: 1.6rem auto 0;
+}
+pre {
+  border: 0;
+  border-radius: 1rem;
+}
+section:first-child pre {
+  width: fit-content;
+  background: var(--a);
+  color: var(--bg);
+  border-radius: 4rem;
+  padding: 0.8em 2em;
+}
+figure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: radial-gradient(circle, var(--a) 0.8px, var(--b) 1px) 0 0/15px 15px;
+  padding: 3rem 4%;
+  border-radius: 2rem;
+}
+figure div,
+figure code {
+  background: var(--paper);
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  box-shadow: 0 6px 18px #18083617;
+  font-size: 1rem;
+}
+figure p {
+  margin: 0.5em 0;
+}
+figure code {
+  background: var(--ink);
+  color: var(--bg);
+  max-width: 22ch;
+}
+figure b {
+  color: var(--a);
+}
+@media (max-width: 850px) {
+  figure {
+    flex-direction: column;
+    padding: 1rem;
+  }
+  figure > * {
+    width: 100%;
+    max-width: none !important;
+  }
+}
+@media (max-width: 850px) {
+  .split {
+    grid-template-columns: 100%;
+    gap: 2rem;
+  }
+  header {
+    gap: 1rem;
+  }
+  #display:not([hidden]) {
+    gap: 0.65rem;
+    font-size: 0.88rem;
+  }
+  pre {
+    font-size: 0.9rem;
+    padding: 0.8rem;
+  }
+}
