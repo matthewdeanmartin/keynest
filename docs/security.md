@@ -41,15 +41,20 @@ them with normal user-account permissions and avoid committing the directory. `D
 The application does not currently enforce or repair restrictive permissions on these files. Index backup makes
 another metadata copy beside the original.
 
-A repository may contain a committed `.keynest` marker with a folder and optional default map. keynest accepts no
-secret fields: a marker with any other key is invalid and ignored during automatic detection. The accepted routing
-names are still visible to anyone who can read the repository. Git remote identity used for automatic defaults is
-read from `.git/config`; embedded HTTPS credentials are scrubbed before diagnostics display the URL.
+Repository settings are public to everyone who can read the checkout. Generated contracts include names only.
+Keep actual credentials out of defaults, arguments, URLs and hints. Keynest checks the schema but cannot tell if
+a literal is truly public. Git remote identity comes from `.git/config` with embedded HTTPS credentials scrubbed
+from diagnostics.
+
+`start` limits environment injection to declared task keys and a small system environment. Review the map,
+arguments and checkout every time. The task can read files and access other resources as your OS user.
+A child can pass its environment to descendants. Neither the approval prompt nor filtering is a sandbox.
+See [project workflows](usage/projects.md) for scope and migration checks.
 
 ## Safer operating habits
 
 1. Prefer `keynest run` over `get`, shell export, or `.env` export.
-1. Use the GUI rather than placing a new value in command history with `set`.
+1. Use the GUI or omit the value in `keynest set dev TOKEN` for a hidden prompt.
 1. Run only trusted child commands and keep dependencies current.
 1. Scope AWS permissions to the required `devsecrets` prefix and profile; review KMS and CloudTrail configuration.
 1. Lock the desktop, use OS disk protection, and treat clipboard/history capture tools as part of the threat model.

@@ -19,8 +19,9 @@ keynest list
 If these commands run inside a Git checkout, bare names such as `dev` use a folder derived from the repository. The
 explicit `my-app/dev` path above is unchanged. See [repository-aware defaults](../repositories.md).
 
-`set` is convenient for a demonstration, but a real secret passed as an argument may remain in shell history. Use
-`keynest-gui` for interactive entry.
+Use `keynest set my-app/dev API_TOKEN` for a hidden prompt or enter the value in `keynest-gui`. A command-line
+value may remain in history. Already have a dotenv file? [Adopt the project](projects.md) to import it and generate
+a checklist of required names.
 
 Run an application with the map injected into its child environment:
 

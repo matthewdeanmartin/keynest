@@ -14,7 +14,21 @@ If launched inside a Git repository, the GUI adds and preselects a folder derive
 quick-added passwords, and pasted `.env` content use the selected repo folder. The banner's **Use /default instead**
 button disables that default for the current session. See [repository-aware defaults](../repositories.md).
 
+## Project dashboard
+
+Open **Project dashboard** in the repository banner. Select your backend first. The dashboard reads the stored map.
+Change the map name and click **Check** to refresh. **Set up** prompts for required repairs and saves them together.
+**Find .env files** shows the inventory. Select a source and choose **Adopt** to review and verify an import.
+Use the [CLI](projects.md) for partial imports or conflicts. The dashboard never removes source files.
+
+Choose a declared task and **Review task** to see its arguments, target and environment names. Approval starts the
+process in the project root. Closing the dashboard leaves it running. Use the CLI for interactive processes or
+to see terminal output.
+
 ## Creating and editing maps
+
+Press **Ctrl+F** to filter map paths across folders. Clear the filter to return to the selected folder.
+New maps, quick add and duplicates require unused names. Pasting refuses conflicts with existing keys.
 
 - **Quick add password** creates `<selected-folder>/<name>` containing one key named `VALUE`; it can generate a random
   value.
@@ -34,7 +48,7 @@ other applications, and malware may still observe the value before it clears.
 
 ## Using maps
 
-The GUI shows the recommended `keynest run` terminal command but does not launch arbitrary processes itself. The code
+The map action shows a `keynest run` terminal command for the selected backend. The project dashboard can launch reviewed tasks. The code
 viewer provides the same templates as `keynest print-code`. Import updates the in-memory map and requires **Save**;
 export writes a plaintext `.env` after an explicit warning.
 

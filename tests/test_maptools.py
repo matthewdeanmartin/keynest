@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-try:
-    from datetime import UTC, datetime, timedelta
-except ImportError:  # Python < 3.11
-    from datetime import datetime, timedelta
-
-    UTC = UTC
+from datetime import UTC, datetime, timedelta
 
 import pytest
 

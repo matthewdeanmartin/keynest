@@ -7,7 +7,7 @@ and container roles. `--profile` selects a named profile and `--region` selects 
 ```console
 keynest health --aws --profile personal --region us-east-1
 keynest list --aws --profile personal --region us-east-1
-keynest set my-app/dev API_TOKEN value --aws --profile personal --region us-east-1
+keynest set my-app/dev API_TOKEN --aws --profile personal --region us-east-1
 ```
 
 Backend selection is not stored globally. Supply the AWS options on each CLI invocation. The GUI currently creates
@@ -62,14 +62,12 @@ After confirmation, the wizard:
 If cleanup fails, inspect and remove or schedule deletion of the test secret yourself. AWS charges and CloudTrail
 events can apply. The identity running the wizard needs delete permission for cleanup even though the policy printed
 without `--allow-delete` intentionally omits ongoing delete/restore permission. `--yes` is non-interactive but still
-performs the lifecycle. The currently accepted `--dry-run` option is not implemented by this wizard and must not be
-used as a no-write guarantee.
+performs the lifecycle. `aws-setup --dry-run` describes the wizard without starting any probes or writes.
 
 ## Operational limitations
 
 - Values travel over the network to AWS and are protected according to AWS Secrets Manager and KMS configuration.
-- Renaming is a create/update of the destination followed by scheduled deletion of the source; an existing destination
-  can be overwritten.
+- Renaming creates a new destination before scheduling deletion of the source. Existing destinations are refused.
 - User description, tags from the editor, non-secret flags, and keynest timestamps are not round-tripped by the AWS
   backend. Only the fixed AWS tags and values are persisted.
 - `stale` uses keynest's local index rather than AWS `LastChangedDate`.

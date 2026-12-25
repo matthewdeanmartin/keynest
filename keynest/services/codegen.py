@@ -39,9 +39,10 @@ def _aws_secret_id(secret_map: SecretMap) -> str:
     return f"devsecrets/{secret_map.folder}/{secret_map.name}"
 
 
-def _run_path(secret_map: SecretMap) -> str:
-    """Return the ``folder/name`` form used by ``keynest run``."""
-    return f"{secret_map.folder}/{secret_map.name}"
+def run_target(secret_map: SecretMap) -> str:
+    """Return the map argument including backend selection for CLI examples."""
+    prefix = "--aws " if secret_map.backend == "aws-secrets-manager" else ""
+    return f"{prefix}{secret_map.folder}/{secret_map.name}"
 
 
 # -- bash --------------------------------------------------------------------
@@ -52,7 +53,7 @@ def bash_run(secret_map: SecretMap, command: str = "python app.py") -> Snippet:
     return Snippet(
         title="Bash: keynest run (recommended)",
         language="bash",
-        code=f"keynest run {_run_path(secret_map)} -- {command}",
+        code=f"keynest run {run_target(secret_map)} -- {command}",
     )
 
 
@@ -62,7 +63,7 @@ def bash_direct(secret_map: SecretMap) -> Snippet:
     code = (
         f"# less safe: secret may enter shell history, process args,\n"
         f"# terminal scrollback, or logs depending on usage.\n"
-        f'{key}="$(keynest get {_run_path(secret_map)} {key})"'
+        f'{key}="$(keynest get {run_target(secret_map)} {key})"'
     )
     return Snippet(title="Bash: direct lookup (less safe)", language="bash", code=code)
 
@@ -130,7 +131,7 @@ def node_run(secret_map: SecretMap, command: str = "npm run dev") -> Snippet:
     return Snippet(
         title="Node/TypeScript: keynest run (recommended for local)",
         language="bash",
-        code=f"keynest run {_run_path(secret_map)} -- {command}",
+        code=f"keynest run {run_target(secret_map)} -- {command}",
     )
 
 
@@ -156,7 +157,7 @@ def java_run(secret_map: SecretMap, command: str = "./gradlew bootRun") -> Snipp
     return Snippet(
         title="Java: keynest run (recommended for local)",
         language="bash",
-        code=f"keynest run {_run_path(secret_map)} -- {command}",
+        code=f"keynest run {run_target(secret_map)} -- {command}",
     )
 
 
@@ -165,7 +166,7 @@ def java_run(secret_map: SecretMap, command: str = "./gradlew bootRun") -> Snipp
 
 def docker_run(secret_map: SecretMap, image: str = "my-image") -> Snippet:
     """Generate a ``docker run`` command wrapped by ``keynest run``."""
-    code = f"keynest run {_run_path(secret_map)} -- docker run --rm -e {{vars}} {image}"
+    code = f"keynest run {run_target(secret_map)} -- docker run --rm -e {{vars}} {image}"
     var_flags = " ".join(f"-e {k}" for k in secret_map.keys) or "-e DATABASE_URL"
     code = code.replace("{vars}", var_flags)
     return Snippet(title="Docker: run wrapped", language="bash", code=code)
@@ -181,7 +182,7 @@ def docker_compose(secret_map: SecretMap, service: str = "app") -> Snippet:
         "    environment:\n"
         f"{env_lines}\n\n"
         "# Launch so the variables above are populated from the secret map:\n"
-        f"#   keynest run {_run_path(secret_map)} -- docker compose up"
+        f"#   keynest run {run_target(secret_map)} -- docker compose up"
     )
     return Snippet(title="Docker Compose: runtime wrapper", language="yaml", code=yaml)
 

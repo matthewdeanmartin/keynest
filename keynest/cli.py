@@ -24,19 +24,20 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 from collections.abc import Sequence
 
+from keynest import project_cli
 from keynest.__about__ import __version__
 from keynest.backends.base import BackendError, SecretBackend, SecretMapNotFound
 from keynest.backends.registry import get_backend
-from keynest.model import BackendId, SecretMap, SecretMapRef, key_warning, parse_path
-from keynest.services import codegen, repo_context
+from keynest.model import BackendId, SecretMapRef, key_warning, parse_path
+from keynest.services import codegen, quick, repo_context, value_tools
 from keynest.services.audit import AuditEvent, AuditLog
 from keynest.services.aws_policy import generate_policy_json
 from keynest.services.dotenv_parser import parse_dotenv_file, serialize_dotenv
+from keynest.services.project import Project
 from keynest.services.runner import run_with_secrets
 from keynest.upgrade_integration import add_commands, run_command
 
@@ -132,6 +133,8 @@ def cmd_list(args: argparse.Namespace) -> int:
     """List secret maps, optionally filtered by folder."""
     backend = _get_backend(args)
     refs = backend.list_secret_maps(args.folder)
+    if args.search:
+        refs = [ref for ref in refs if args.search.casefold() in ref.path.casefold()]
     if not refs:
         print("(no secret maps)")
         return 0
@@ -148,27 +151,40 @@ def cmd_get(args: argparse.Namespace) -> int:
     if args.key not in secret_map.values:
         print(f"Key not found: {args.key}", file=sys.stderr)
         return 2
-    if not _is_dry_run(args):
-        AuditLog().record(AuditEvent(action="get", backend=secret_map.backend, folder=folder, name=name, key=args.key))
+    if _is_dry_run(args):
+        return _announce_dry_run(f"would print {args.key} from {secret_map.path}")
+    AuditLog().record(AuditEvent(action="get", backend=secret_map.backend, folder=folder, name=name, key=args.key))
     value = secret_map.values[args.key]
     print(value if value is not None else "")
     return 0
+
+
+GENERATORS = {
+    "password": value_tools.generate_password,
+    "hex": value_tools.generate_hex_token,
+    "base64": value_tools.generate_base64_token,
+    "uuid": value_tools.generate_uuid,
+}
 
 
 def cmd_set(args: argparse.Namespace) -> int:
     """Set a single key in a secret map, creating the map if needed."""
     folder, name = _resolve_path(args, args.path, echo=True)
     backend = _get_backend(args)
-    try:
-        secret_map = backend.get_secret_map(folder, name)
-    except SecretMapNotFound:
-        secret_map = SecretMap(backend=_backend_id(args), folder=folder, name=name)
+    secret_map = quick.load_or_empty(backend, folder, name)
     warning = key_warning(args.key)
     if warning:
         print(f"Warning: {warning}", file=sys.stderr)
-    secret_map.values[args.key] = args.value
     if _is_dry_run(args):
-        return _announce_dry_run(f"would set {args.key} in {secret_map.path} ({len(secret_map.values)} key(s))")
+        action = "replace" if args.key in secret_map.values else "add"
+        return _announce_dry_run(f"would {action} {args.key} in {secret_map.path}")
+    if args.command == "generate":
+        if args.key in secret_map.values and not args.force:
+            raise ValueError("Key already exists. Use --force to regenerate.")
+        value = GENERATORS[args.kind]()
+    else:
+        value = args.value if args.value is not None else quick.hidden_input(f"{args.key}: ")
+    quick.merge_values(secret_map, {args.key: value}, force=True)
     backend.put_secret_map(secret_map)
     print(f"Set {args.key} in {secret_map.path}")
     return 0
@@ -183,10 +199,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         print("No command given after '--'.", file=sys.stderr)
         return 2
     if _is_dry_run(args):
-        keys = ", ".join(secret_map.keys) or "(none)"
-        return _announce_dry_run(
-            f"would run {' '.join(args.command)} with {len(secret_map.values)} injected var(s): {keys}"
-        )
+        keys = [key for key in secret_map.keys if secret_map.values[key] is not None]
+        return _announce_dry_run(f"would launch with {len(keys)} injected var(s): {', '.join(keys)}")
     AuditLog().record(AuditEvent(action="run", backend=secret_map.backend, folder=folder, name=name))
     return run_with_secrets(secret_map, list(args.command))
 
@@ -266,14 +280,11 @@ def cmd_import_env(args: argparse.Namespace) -> int:
     for warning in result.warnings:
         print(f"Warning: {warning}", file=sys.stderr)
     backend = _get_backend(args)
-    try:
-        secret_map = backend.get_secret_map(folder, name)
-    except SecretMapNotFound:
-        secret_map = SecretMap(backend=_backend_id(args), folder=folder, name=name)
-    secret_map.values.update(result.values)
+    secret_map = quick.load_or_empty(backend, folder, name)
     if _is_dry_run(args):
         keys = ", ".join(sorted(result.values)) or "(none)"
         return _announce_dry_run(f"would import {len(result.values)} key(s) into {secret_map.path}: {keys}")
+    quick.merge_values(secret_map, result.values, force=args.force)
     backend.put_secret_map(secret_map)
     print(f"Imported {len(result.values)} key(s) into {secret_map.path}")
     return 0
@@ -294,7 +305,9 @@ def cmd_export_env(args: argparse.Namespace) -> int:
     secret_map = backend.get_secret_map(folder, name)
     if _is_dry_run(args):
         return _announce_dry_run(f"would write {len(secret_map.values)} key(s) to {args.file} (plaintext)")
-    with open(args.file, "w", encoding="utf-8") as handle:
+    if os.path.lexists(args.file) and not args.force:
+        raise ValueError("Destination already exists. Use --force to overwrite.")
+    with open(args.file, "w" if args.force else "x", encoding="utf-8") as handle:
         handle.write(serialize_dotenv(secret_map.values))
     AuditLog().record(AuditEvent(action="export-env", backend=secret_map.backend, folder=folder, name=name))
     print(f"Wrote {len(secret_map.values)} key(s) to {args.file} (plaintext).")
@@ -326,8 +339,9 @@ def cmd_aws_policy(args: argparse.Namespace) -> int:
 
 def cmd_health(args: argparse.Namespace) -> int:
     """Check backend connectivity."""
+    if args.dry_run:
+        return _announce_dry_run(f"would check connectivity to {_backend_id(args)}")
     rc = 0
-    # Probe the OS keyring always; probe AWS only when --aws is given (needs creds).
     backend_ids: list[BackendId] = ["aws-secrets-manager"] if args.aws else ["os-keyring"]
     for backend_id in backend_ids:
         backend = get_backend(backend_id, profile=args.profile, region=args.region)
@@ -344,6 +358,8 @@ def cmd_aws_setup(args: argparse.Namespace) -> int:
     # Imported lazily so non-AWS commands never require boto3.
     from keynest.services.aws_wizard import AwsSetupWizard  # pylint: disable=import-outside-toplevel
 
+    if args.dry_run:
+        return _announce_dry_run("would check AWS identity, list, create and schedule deletion of a test secret")
     wizard = AwsSetupWizard(profile=args.profile, region=args.region)
     if not args.yes:
         print(
@@ -439,7 +455,10 @@ def cmd_duplicate(args: argparse.Namespace) -> int:
     copy = maptools.duplicate_map(source, args.new_name, new_folder=args.folder)
     if _is_dry_run(args):
         return _announce_dry_run(f"would duplicate {source.path} to {copy.path} ({len(copy.values)} key(s))")
-    backend.put_secret_map(copy)
+    if args.force:
+        backend.put_secret_map(copy)
+    else:
+        backend.create_secret_map(copy)
     print(f"Duplicated {source.path} to {copy.path}")
     return 0
 
@@ -544,6 +563,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_list = sub.add_parser("list", parents=[common], help="List secret maps.")
     p_list.add_argument("--folder", help="Filter by folder.")
+    p_list.add_argument("--search", help="Match part of a folder or map name, ignoring case.")
     p_list.set_defaults(func=cmd_list)
 
     p_get = sub.add_parser("get", parents=[common], help="Print one key (less safe than run).")
@@ -554,8 +574,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_set = sub.add_parser("set", parents=[common], help="Set one key.")
     p_set.add_argument("path", help="folder/name path.")
     p_set.add_argument("key", help="Key name.")
-    p_set.add_argument("value", help="Value to store.")
+    p_set.add_argument("value", nargs="?", help="Omit for hidden entry.")
     p_set.set_defaults(func=cmd_set)
+
+    generate = sub.add_parser(
+        "generate", parents=[common], help="Generate and store a new value without displaying it."
+    )
+    generate.add_argument("path")
+    generate.add_argument("key")
+    generate.add_argument("--kind", choices=sorted(GENERATORS), default="password")
+    generate.set_defaults(func=cmd_set)
 
     p_run = sub.add_parser("run", parents=[common], help="Run a command with secrets injected.")
     p_run.add_argument("path", help="folder/name path.")
@@ -634,6 +662,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_dup.add_argument("new_name", help="Name for the duplicate.")
     p_dup.add_argument("--folder", help="Destination folder (default: same as source).")
     p_dup.set_defaults(func=cmd_duplicate)
+    for writer in (generate, p_imp, p_exp, p_dup):
+        writer.add_argument("--force", action="store_true", help="Allow replacing an existing destination or key.")
 
     p_recent = sub.add_parser("recent", parents=[common], help="Show recent usage audit events.")
     p_recent.add_argument("--limit", type=int, default=20, help="Max events to show (default 20).")
@@ -655,6 +685,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--force", action="store_true", help="Overwrite an existing .keynest.")
     p_init.set_defaults(func=cmd_init_repo)
 
+    project_cli.add_project_commands(sub, common)
     add_commands(sub)
 
     return parser
@@ -668,18 +699,15 @@ def _normalize_run_argv(argv: Sequence[str]) -> list[str]:
 
     1. Move a ``--dry-run`` flag that appears after ``run`` to just before the
        path, so argparse parses it as the option (not part of the command).
-    2. Drop the first literal ``--`` separator so the command list is clean.
+    2. Leave child options after the ``--`` separator to argparse.
     """
     args = list(argv)
-    if "run" not in args:
+    if not args or args[0] != "run":
         return args
-    run_idx = args.index("run")
-    # Pull --dry-run out of wherever it landed and reinsert right after "run".
-    if "--dry-run" in args[run_idx + 1 :]:
+    boundary = args.index("--") if "--" in args else len(args)
+    if "--dry-run" in args[1:boundary]:
         args.remove("--dry-run")
-        args.insert(run_idx + 1, "--dry-run")
-    if "--" in args:
-        args.remove("--")
+        args.insert(1, "--dry-run")
     return args
 
 
@@ -691,15 +719,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     if (result := run_command(args)) is not None:
         return int(result)
     try:
+        if getattr(args, "project", False):
+            ctx = _repo_ctx(args)
+            if ctx is None:
+                raise ValueError("Project commands require an active Git checkout with repo detection enabled.")
+            return project_cli.execute(args, Project.open(ctx, _get_backend(args), args.map_name))
         return int(args.func(args))
     except SecretMapNotFound as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    except BackendError as exc:
-        print(f"Backend error: {exc}", file=sys.stderr)
+    except (EOFError, KeyboardInterrupt):
+        print("Cancelled.", file=sys.stderr)
         return 1
-    except (ValueError, json.JSONDecodeError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+    except (BackendError, ValueError, OSError) as exc:
+        label = "Backend error" if isinstance(exc, BackendError) else "Error"
+        print(f"{label}: {exc}", file=sys.stderr)
         return 1
 
 

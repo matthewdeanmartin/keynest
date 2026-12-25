@@ -129,6 +129,18 @@ def test_delete(backend):
         backend.get_secret_map("my-app", "dev")
 
 
+def test_rename_preserves_both_on_collision(backend: AwsSecretsManagerBackend) -> None:
+    """A conflicting destination must leave both secrets unchanged."""
+    before = _map(name="before", KEY="first")
+    after = _map(name="after", KEY="second")
+    backend.put_secret_map(before)
+    backend.put_secret_map(after)
+    with pytest.raises(SecretMapExists):
+        backend.rename_secret_map(before.ref, after.ref)
+    for expected in (before, after):
+        assert backend.get_secret_map(expected.folder, expected.name).values == expected.values
+
+
 def test_rename(backend):
     backend.put_secret_map(_map(folder="a", name="one", S="x"))
     backend.rename_secret_map(

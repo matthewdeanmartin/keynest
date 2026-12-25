@@ -87,7 +87,12 @@ class FolderPanel(ttk.Frame):
         self._folders.pack(fill="both", expand=False)
         self._folders.bind("<<ListboxSelect>>", lambda _e: self._folder_selected())
 
-        ttk.Label(self, text="Secret Maps").pack(anchor="w", pady=(6, 0))
+        ttk.Label(self, text="Filter maps by path").pack(anchor="w", pady=(6, 0))
+        self.search = tk.StringVar(self)
+        search_box = ttk.Entry(self, textvariable=self.search)
+        search_box.pack(fill="x", pady=(0, 4))
+        self.winfo_toplevel().bind("<Control-f>", lambda _event: search_box.focus_set())
+        self.search.trace_add("write", lambda *_args: self._refresh_maps())
         self._maps = tk.Listbox(self, exportselection=False, height=12)
         self._maps.pack(fill="both", expand=True)
         self._maps.bind("<<ListboxSelect>>", lambda _e: self._map_selected())
@@ -199,7 +204,10 @@ class FolderPanel(ttk.Frame):
         folder = self.selected_folder()
         self._maps.delete(0, "end")
         rows: list[SecretMapRef | RawCredential] = []
-        if folder == RAW_FOLDER:
+        query = self.search.get().strip().casefold()
+        if query:
+            rows.extend(ref for ref in self._refs if query in ref.path.casefold())
+        elif folder == RAW_FOLDER:
             rows.extend(self._raw)
         else:
             rows.extend(r for r in self._refs if folder is None or r.folder == folder)
@@ -211,7 +219,7 @@ class FolderPanel(ttk.Frame):
             if isinstance(row, RawCredential):
                 self._maps.insert("end", f"{RAW_MARKER}{row.label}")
             else:
-                self._maps.insert("end", row.name)
+                self._maps.insert("end", row.path if query else row.name)
 
     def _map_selected(self) -> None:
         selection = self._maps.curselection()

@@ -32,11 +32,23 @@ repository, a bare `name` uses the repository's inferred or configured folder; e
 Successful commands normally return 0. A missing map or key and a refused unsafe export return 2. Backend or input
 errors generally return 1. `lint` returns 1 when it finds issues, and `run` returns the child process's exit code.
 
+## Project commands
+
+| Command | Purpose |
+| --- | --- |
+| `keynest adopt` | Preview `--file .env`, use `--contract-only` for names alone and add `--apply` to write. |
+| `keynest doctor` | Check stored values against requirements without displaying them. |
+| `keynest setup` | Prompt for required repairs and save once. |
+| `keynest start [TASK]` | Review a task and approve launch. Defaults to `serve` and returns the child status. |
+
+Run inside a Git checkout with repo detection enabled. All four support `--map NAME`, backend options and
+`--dry-run`. See [project workflows](projects.md) for the schema, precedence, conflict handling and launch behavior.
+
 ## Everyday commands
 
 ### `list`
 
-List known map paths without reading their values:
+List known map paths without reading their values. Filter by case-insensitive path with `--search TEXT`.
 
 ```console
 keynest list
@@ -53,12 +65,16 @@ whose names match its convention.
 Set or replace one key, creating the map if necessary:
 
 ```console
-keynest set my-app/dev DATABASE_URL "postgresql://..."
+keynest set my-app/dev DATABASE_URL
 ```
 
-The value is a command-line argument and may be retained in shell history or visible to process-inspection tools.
-For interactive secret entry, the GUI is usually a better choice. `set` stores strings; it does not parse JSON scalar
-syntax.
+Omit the value for hidden input. An explicit string value may be retained in shell history or visible to
+process-inspection tools.
+
+### `generate`
+
+`keynest generate my-app/dev SESSION_KEY --kind hex` creates and stores a value without printing it.
+Choose `password` (default), `hex`, `base64` or `uuid`. Replacing an existing key requires `--force`.
 
 ### `run` (recommended)
 
@@ -95,7 +111,7 @@ keynest duplicate my-app/dev dev-copy
 keynest duplicate my-app/dev staging --folder another-app
 ```
 
-This writes through the selected backend. It overwrites the destination if that map already exists.
+A duplicate needs a new name unless you explicitly pass `--force` to replace the entire destination map.
 
 ## Import and export
 
@@ -108,7 +124,7 @@ keynest import-env my-app/dev .env
 ```
 
 The parser accepts blank lines, comments, `KEY=value`, optional `export`, and single- or double-quoted values. It does
-not interpolate `${OTHER}`. Imported keys replace matching keys and leave other existing keys untouched. Warnings are
+not interpolate `${OTHER}`. Conflicting stored values require `--force`. Other keys stay untouched. Warnings are
 printed for malformed lines, duplicates, non-portable keys, whitespace, and newlines. The source file remains on disk;
 delete it separately if appropriate and verify it was never committed.
 
@@ -120,7 +136,7 @@ Plaintext export is blocked unless you acknowledge the risk:
 keynest export-env my-app/dev .env --i-understand-this-is-less-safe
 ```
 
-The destination is overwritten. File permissions are not specially hardened by keynest. Prefer `run` whenever the
+Replacing an existing file also requires `--force`. File permissions are not specially hardened. Prefer `run` whenever the
 consumer can accept environment variables.
 
 ### `redact-export`
@@ -261,8 +277,7 @@ without `--force`; it returns 2 outside a Git repository. See [repository-aware 
 
 ## Dry runs
 
-`--dry-run` is useful on the mutating `set`, `run`, `import-env`, `export-env`, `duplicate`, `backup-index`, and
-`init-repo` commands. It describes the skipped action; for `get`, it suppresses the audit event but still prints the requested
-value. Read-only commands may accept the common flag without changing their behavior. In particular, do not assume
-that `aws-setup --dry-run` is safe: the setup wizard currently ignores that flag and performs its documented test
-secret lifecycle after confirmation.
+Use `--dry-run` to preview changes, launches and probes without performing them. `get --dry-run` suppresses both
+the value and the audit event. Health and AWS setup previews skip the probes entirely. Other previews can read
+the selected store, including AWS. Read-only reports still display their normal output. For `run`, options after
+the literal `--` belong to the child.

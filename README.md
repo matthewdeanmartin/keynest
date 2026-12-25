@@ -65,15 +65,16 @@ keynest set my-app/dev LOG_LEVEL info
 keynest run my-app/dev -- python app.py
 ```
 
-Passing a real secret to `set` can leave it in shell history, so use `keynest-gui` for interactive entry. The GUI can
-also import pasted `.env` content, generate passwords, reveal or copy values temporarily, and manage maps.
+Omit the value for hidden input with `keynest set my-app/dev API_TOKEN`. A value passed on the command line can remain
+in shell history. The GUI can import pasted `.env` content, generate passwords, reveal or copy values temporarily,
+and manage maps.
 
 Inside a Git checkout, a bare map name defaults to a folder derived from the remote, such as
 `/acme.my-app/dev`. An explicit `folder/name` always wins:
 
 ```console
-keynest set dev API_TOKEN value       # detected repo folder, if any
-keynest set default/dev API_TOKEN value
+keynest set dev API_TOKEN             # hidden prompt in the detected repo folder
+keynest set default/dev API_TOKEN
 keynest run dev -- npm run dev
 ```
 
@@ -90,6 +91,32 @@ keynest run --aws --profile personal --region us-east-1 dev -- python app.py
 Run `keynest --help` for all commands. The full documentation covers the [quick start](docs/usage/quickstart.md),
 [CLI](docs/usage/cli.md), [GUI](docs/usage/gui.md), [repository defaults](docs/repositories.md),
 [storage model](docs/concepts.md), [AWS backend](docs/aws.md), and [security limitations](docs/security.md).
+
+## Bring an existing project
+
+In a trusted Git checkout, preview the dotenv files and select one to import.
+
+```console
+keynest adopt
+keynest adopt --file .env --map dev
+keynest adopt --file .env --map dev --apply
+keynest doctor
+keynest setup
+```
+
+Keynest verifies the stored values and leaves the source untouched. If the repo has no keynest settings, it writes
+a `.keynest` contract listing required names only. Review it before committing. Add a task to the same file to launch
+with just the keys it needs, choosing names declared in your contract.
+
+```toml
+[tasks.serve]
+command = ["uv", "run", "python", "app.py"]
+keys = ["DATABASE_URL"]
+```
+
+Use `keynest start --dry-run` to inspect the task and `keynest start` to approve and launch it. In the GUI, open
+**Project dashboard** in the repository banner. See the [project walkthrough](docs/usage/projects.md) for migration
+checks, typed requirements, public defaults and task scope.
 
 ## Staying up to date
 

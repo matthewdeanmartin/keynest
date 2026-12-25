@@ -11,13 +11,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import asdict, dataclass, field
-
-try:
-    from datetime import UTC, datetime
-except ImportError:  # Python < 3.11
-    from datetime import datetime
-
-    UTC = UTC
+from datetime import UTC, datetime
 from pathlib import Path
 
 from keynest.model import SecretMap, SecretMapRef, normalize_folder, now_iso

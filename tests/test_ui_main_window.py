@@ -7,12 +7,17 @@ menus/toolbar/buttons bind to, and assert on backend state and widget output.
 
 from __future__ import annotations
 
+from pathlib import Path
+from unittest.mock import patch
+
 import pytest
 
 from keynest.backends.os_keyring import OsKeyringBackend
 from keynest.model import SecretMap, SecretMapRef
 from keynest.services import quick
 from keynest.services.index_store import IndexStore
+from keynest.ui.main_window import MainWindow
+from keynest.ui.project_dialog import ProjectDialog
 
 
 @pytest.fixture
@@ -498,3 +503,35 @@ def test_no_repo_window_defaults_to_default_folder(window):
     # The plain `window` fixture disables detection.
     assert window._effective_default_folder() == "default"
     assert not hasattr(window, "_repo_banner") or not window._repo_banner.winfo_children()
+
+
+def test_project_dashboard(repo_window: MainWindow, tmp_path: Path) -> None:
+    """Run the desktop flow with real Tk widgets, a temporary repository and no external command."""
+    (tmp_path / ".env").write_text("TOKEN=secret-text", encoding="utf-8")
+    repo_window.open_project()
+    dashboard = next(child for child in repo_window.winfo_children() if isinstance(child, ProjectDialog))
+    dashboard.invoke_action(dashboard.scan)
+    assert dashboard.source.get() == ".env"
+    with patch("keynest.ui.project_dialog.messagebox.askyesno", return_value=True):
+        dashboard.invoke_action(dashboard.import_file)
+    assert "Verified 1" in dashboard.report.get("1.0", "end")
+    assert "secret-text" not in dashboard.report.get("1.0", "end")
+    marker = tmp_path / ".keynest"
+    with marker.open("a", encoding="utf-8") as handle:
+        handle.write('\n[keys.NEW]\n[tasks.serve]\ncommand=["tool"]\nkeys=["NEW"]\n')
+    with patch("keynest.ui.project_dialog.simpledialog.askstring", return_value="private"):
+        dashboard.invoke_action(dashboard.setup)
+    assert "Ready" in dashboard.report.get("1.0", "end")
+    assert dashboard.task.get() == "serve"
+    with (
+        patch("keynest.ui.project_dialog.messagebox.askyesno", return_value=False),
+        patch("keynest.services.project.Launch.start") as start,
+    ):
+        dashboard.invoke_action(dashboard.launch)
+        start.assert_not_called()
+    dashboard.destroy()
+    panel = repo_window._folder_panel
+    panel.search.set("ACME")
+    assert panel._maps.get(0, "end") == ("/acme.acme-api/dev",)
+    panel.search.set("secret-text")
+    assert not panel._maps.get(0, "end")

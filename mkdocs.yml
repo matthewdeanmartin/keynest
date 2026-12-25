@@ -24,6 +24,7 @@ nav:
   - Installation: installation.md
   - Usage:
       - Quick Start: usage/quickstart.md
+      - Project workflows: usage/projects.md
       - CLI reference: usage/cli.md
       - Desktop GUI: usage/gui.md
   - AWS Secrets Manager: aws.md

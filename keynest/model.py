@@ -9,13 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-
-try:
-    from datetime import UTC, datetime
-except ImportError:  # Python < 3.11
-    from datetime import datetime
-
-    UTC = UTC
+from datetime import UTC, datetime
 from typing import Literal
 
 # JSON-compatible scalar values tolerated in a secret map payload.

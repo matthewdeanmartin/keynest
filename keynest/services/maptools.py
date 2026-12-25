@@ -9,13 +9,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-
-try:
-    from datetime import UTC, datetime
-except ImportError:  # Python < 3.11
-    from datetime import datetime
-
-    UTC = UTC
+from datetime import UTC, datetime
 
 from keynest.model import ScalarValue, SecretMap, key_warning, now_iso, value_warnings
 

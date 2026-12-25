@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Literal
 
 from keynest.model import normalize_folder
+from keynest.services.contract import Contract, parse_contract
 
 # Hosts we recognize as code-forge remotes. Unknown hosts (self-hosted GitLab,
 # GHE, Gitea, ...) are still used verbatim; this set only drives display hints.
@@ -33,12 +34,10 @@ _KNOWN_FORGES = {"github.com", "gitlab.com", "bitbucket.org"}
 # SSH scp-style remote: ``git@host:owner/repo.git`` (owner may contain '/').
 _SSH_RE = re.compile(r"^[^@]+@(?P<host>[^:]+):(?P<path>.+)$")
 
-# The optional committed marker file at a repo root. It is secret-FREE by design:
-# only these keys are allowed, and none of them can hold a secret value.
+# Repository metadata and optional configuration requirements.
 MARKER_FILENAME = ".keynest"
 PYPROJECT_FILENAME = "pyproject.toml"
 PYPROJECT_TOOL_SECTION = "keynest"
-_MARKER_ALLOWED_KEYS = {"folder", "default_map"}
 
 
 class MarkerError(ValueError):
@@ -230,67 +229,52 @@ def host_normalized(host: str | None) -> str | None:
 
 
 def validate_marker(data: dict[str, object]) -> tuple[str, str | None]:
-    """Validate parsed ``.keynest`` contents; return ``(folder, default_map)``.
+    """Validate routing and optional project settings."""
+    try:
+        contract = parse_contract(data)
+    except ValueError as exc:
+        raise MarkerError(str(exc)) from exc
+    return contract.folder, contract.default_map
 
-    Enforces the secret-free schema: only ``folder`` (required, str) and
-    ``default_map`` (optional, str) are permitted. Any other key is rejected so
-    the file can never be abused to smuggle a secret value.
 
-    Raises:
-        MarkerError: If the schema is violated.
-    """
-    unknown = set(data) - _MARKER_ALLOWED_KEYS
-    if unknown:
-        raise MarkerError(
-            f"Unknown key(s) in {MARKER_FILENAME}: {', '.join(sorted(unknown))}. "
-            f"Only {sorted(_MARKER_ALLOWED_KEYS)} are allowed (no secret values)."
-        )
-    folder = data.get("folder")
-    if not isinstance(folder, str) or not folder.strip():
-        raise MarkerError(f"{MARKER_FILENAME} must set a non-empty string 'folder'.")
-    default_map = data.get("default_map")
-    if default_map is not None and (not isinstance(default_map, str) or not default_map.strip()):
-        raise MarkerError(f"{MARKER_FILENAME} 'default_map' must be a non-empty string.")
-    return folder.strip(), (default_map.strip() if isinstance(default_map, str) else None)
+def read_contract(path: Path) -> Contract | None:
+    """Read a single source, reporting malformed configuration without printing its contents."""
+    if not path.is_file():
+        return None
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        raise MarkerError(f"Could not parse {path.name}. Check TOML syntax and UTF-8 encoding.") from exc
+    if path.name == PYPROJECT_FILENAME:
+        tool = data.get("tool", {})
+        if not isinstance(tool, dict):
+            raise MarkerError("Expected a [tool] table in pyproject.toml.")
+        if PYPROJECT_TOOL_SECTION not in tool:
+            return None
+        data = tool[PYPROJECT_TOOL_SECTION]
+        if not isinstance(data, dict):
+            raise MarkerError("Expected a [tool.keynest] table.")
+    try:
+        return parse_contract(data)
+    except ValueError as exc:
+        raise MarkerError(f"{path.name}: {exc}") from exc
 
 
 def read_marker(root: Path) -> tuple[str, str | None] | None:
-    """Read and validate ``<root>/.keynest``; return ``(folder, default_map)``.
-
-    Returns ``None`` if the file does not exist. Raises :class:`MarkerError` if
-    the file is present but malformed or violates the secret-free schema.
-    """
-    path = root / MARKER_FILENAME
-    if not path.is_file():
-        return None
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, OSError, UnicodeDecodeError) as exc:
-        raise MarkerError(f"Could not parse {MARKER_FILENAME}: {exc}") from exc
-    return validate_marker(data)
+    """Read routing from .keynest."""
+    contract = read_contract(root / MARKER_FILENAME)
+    return (contract.folder, contract.default_map) if contract else None
 
 
 def read_pyproject_marker(root: Path) -> tuple[str, str | None] | None:
-    """Read and validate ``<root>/pyproject.toml`` ``[tool.keynest]`` section.
+    """Read routing from [tool.keynest]."""
+    contract = read_contract(root / PYPROJECT_FILENAME)
+    return (contract.folder, contract.default_map) if contract else None
 
-    Returns ``(folder, default_map)`` when the section is present and valid.
-    Returns ``None`` if ``pyproject.toml`` does not exist or has no
-    ``[tool.keynest]`` section. Raises :class:`MarkerError` if the section is
-    present but violates the secret-free schema.
-    """
-    path = root / PYPROJECT_FILENAME
-    if not path.is_file():
-        return None
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, OSError, UnicodeDecodeError) as exc:
-        raise MarkerError(f"Could not parse {PYPROJECT_FILENAME}: {exc}") from exc
-    section = data.get("tool", {}).get(PYPROJECT_TOOL_SECTION)
-    if section is None:
-        return None
-    if not isinstance(section, dict):
-        raise MarkerError(f"[tool.{PYPROJECT_TOOL_SECTION}] in {PYPROJECT_FILENAME} must be a table.")
-    return validate_marker(section)
+
+def project_contract(root: Path) -> Contract | None:
+    """Require valid project settings before a project workflow can modify data or launch a task."""
+    return read_contract(root / PYPROJECT_FILENAME) or read_contract(root / MARKER_FILENAME)
 
 
 def write_marker(root: Path, folder: str, default_map: str | None = None) -> Path:

@@ -1,4 +1,5 @@
 # Changelog
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
@@ -6,12 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `adopt` to inventory dotenv files, import selected keys, verify storage and generate a names-only contract.
+- Added typed project requirements, `doctor`, interactive `setup` and reviewed `start` tasks with scoped environments.
+- Added a desktop project dashboard, map path search, hidden CLI entry and direct generation into storage.
+
+### Fixed
+
+- Previews suppress raw `get` output and skip AWS setup and health probes. Child options after `--` belong to the child.
+- Import conflicts, duplicate destinations and existing export files require explicit replacement. AWS rename refuses collisions.
+
 ### Changed
+
 - Requires Python 3.11 or newer; Python 3.10 is no longer supported.
 
-
 ## [0.1.0] - 2026-07-01
+
 ### Added
+
 - Wired `do_i_need_to_upgrade` into normal `keynest` execution so update notices can appear during GUI startup and shutdown without a separate updater CLI
 - Added integrated `keynest upgrade` and `keynest check-updates` subcommands; `check-updates --help` documents the scripting exit codes (0/10/1) and the `DO_I_NEED_TO_UPGRADE=off` kill switch
 - GUI surfaces update notices: cached notice in the status bar at launch, and a Help → "Check for updates..." menu item that checks PyPI off the main thread
@@ -25,7 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `[tool.keynest]` section in `pyproject.toml` is now read as a higher-priority config source than `.keynest`; same secret-free schema applies
 
 ## [0.0.1] - 2026-06-30
+
 ### Added
+
 - Secret map model with folders, default folder, and Bash-compatible key validation
 - OS keyring backend storing secret maps as JSON, with a local non-secret index
 - AWS Secrets Manager backend (one JSON secret per map, ManagedBy tags)

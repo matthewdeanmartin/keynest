@@ -185,8 +185,8 @@ class AwsSecretsManagerBackend:
             description=current.description,
             tags=current.tags,
         )
-        self.put_secret_map(moved)
         if (old.folder, old.name) != (new.folder, new.name):
+            self.create_secret_map(moved)
             self.delete_secret_map(old.folder, old.name)
 
     def test_connection(self) -> BackendStatus:

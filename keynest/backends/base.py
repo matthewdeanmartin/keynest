@@ -58,6 +58,9 @@ class SecretBackend(Protocol):
             SecretMapNotFound: If the map does not exist.
         """
 
+    def create_secret_map(self, secret_map: SecretMap) -> None:
+        """Create a map, raising SecretMapExists on a collision."""
+
     def put_secret_map(self, secret_map: SecretMap) -> None:
         """Create or overwrite a secret map."""
 

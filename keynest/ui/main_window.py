@@ -13,7 +13,7 @@ from keynest.backends.base import BackendError, SecretBackend
 from keynest.backends.os_keyring import OsKeyringBackend
 from keynest.backends.registry import get_backend
 from keynest.model import BackendId, RawCredential, SecretMap, SecretMapRef, parse_path
-from keynest.services import codegen, diagnostics, maptools, repo_context
+from keynest.services import codegen, diagnostics, maptools, quick, repo_context
 from keynest.services.audit import AuditLog
 from keynest.services.aws_policy import generate_policy_json
 from keynest.services.clipboard import CLIPBOARD_WARNING, ClipboardManager
@@ -24,6 +24,7 @@ from keynest.ui.aws_wizard import AwsWizardDialog
 from keynest.ui.dialogs import CodeViewerDialog, TextDialog
 from keynest.ui.folder_panel import RAW_FOLDER, FolderPanel
 from keynest.ui.geometry import center_fraction
+from keynest.ui.project_dialog import ProjectDialog
 from keynest.ui.quick_dialogs import PasteEnvDialog, QuickAddPasswordDialog
 from keynest.ui.secret_editor import SecretEditor
 from keynest.upgrade_integration import cached_notice, fresh_notice
@@ -70,6 +71,7 @@ class MainWindow(tk.Tk):
         self._backend_filter: BackendId | None = None
         self._show_all_os_creds = False
         self._current_map: SecretMap | None = None
+        self.pending_create: SecretMap | None = None
         # The raw OS credential currently shown (read-only), if any.
         self._current_raw: RawCredential | None = None
         self._clipboard = ClipboardManager(self)
@@ -204,10 +206,16 @@ class MainWindow(tk.Tk):
             self._repo_banner,
             text=f"📂 Detected repo {slug}{host} — new secrets default to /{ctx.default_folder}",
         ).pack(side="left")
+        ttk.Button(self._repo_banner, text="Project dashboard…", command=self.open_project).pack(side="right", padx=6)
         ttk.Button(self._repo_banner, text="Use /default instead", command=self._disable_repo_default).pack(
             side="right"
         )
         self._repo_banner.pack(fill="x")
+
+    def open_project(self) -> None:
+        """Open the dashboard for the detected checkout on the selected backend."""
+        if self._repo_ctx is not None:
+            ProjectDialog(self, self._repo_ctx, self._backend_for(self._active_backend_id()), self._on_quick_saved)
 
     def _effective_default_folder(self) -> str:
         """The folder new maps default to: the repo folder, unless disabled."""
@@ -344,6 +352,7 @@ class MainWindow(tk.Tk):
             return
         backend_id = self._backend_filter or "os-keyring"
         new_map = SecretMap(backend=backend_id, folder=folder, name=name)
+        self.pending_create = new_map
         self._current_map = new_map
         self._current_raw = None
         self._editor.load(new_map)
@@ -391,7 +400,11 @@ class MainWindow(tk.Tk):
     def _save_map(self, secret_map: SecretMap) -> None:
         try:
             backend = self._backend_for(secret_map.backend)
-            backend.put_secret_map(secret_map)
+            if self.pending_create is secret_map:
+                backend.create_secret_map(secret_map)
+                self.pending_create = None
+            else:
+                backend.put_secret_map(secret_map)
             self._set_status(f"Saved {secret_map.path}")
             self.refresh()
         except BackendError as exc:
@@ -438,7 +451,7 @@ class MainWindow(tk.Tk):
             backend = self._backend_for(ref.backend)
             source = backend.get_secret_map(ref.folder, ref.name)
             copy = maptools.duplicate_map(source, new_name)
-            backend.put_secret_map(copy)
+            backend.create_secret_map(copy)
             self._set_status(f"Duplicated {ref.path} to {copy.path}")
             self.refresh()
             self._select_map(copy.ref)
@@ -468,7 +481,7 @@ class MainWindow(tk.Tk):
     def _run_command(self) -> None:
         if (secret_map := self._require_current()) is None:
             return
-        path = f"{secret_map.folder}/{secret_map.name}"
+        path = codegen.run_target(secret_map)
         TextDialog(
             self,
             "Run command with secrets",
@@ -506,7 +519,10 @@ class MainWindow(tk.Tk):
         result = parse_dotenv_file(path)
         if result.warnings:
             messagebox.showwarning("Import warnings", "\n".join(result.warnings[:20]))
-        secret_map.values.update(result.values)
+        conflicts = sorted(k for k, v in result.values.items() if k in secret_map.values and secret_map.values[k] != v)
+        if conflicts and not messagebox.askyesno("Replace keys?", ", ".join(conflicts), default="no"):
+            return
+        quick.merge_values(secret_map, result.values, force=True)
         self._editor.load(secret_map)
         self._set_status(f"Imported {len(result.values)} key(s). Review, then Save.")
 

@@ -166,7 +166,12 @@ class SecretEditor(ttk.Frame):
         warning = key_warning(key)
         if warning and not messagebox.askyesno("Key name warning", f"{warning}\n\nAdd anyway?"):
             return
-        value = simpledialog.askstring("Add key", f"Value for {key}:", parent=self) or ""
+        if key in secret_map.values:
+            messagebox.showinfo("Existing key", "Use Edit value to change this key.")
+            return
+        value = simpledialog.askstring("Add key", f"Value for {key}:", parent=self, show="*")
+        if value is None:
+            return
         secret_map.values[key] = value
         self._refresh_rows()
 
@@ -177,7 +182,7 @@ class SecretEditor(ttk.Frame):
         if key is None:
             return
         current = str(secret_map.values.get(key, ""))
-        new = simpledialog.askstring("Edit value", f"Value for {key}:", initialvalue=current, parent=self)
+        new = simpledialog.askstring("Edit value", f"Value for {key}:", initialvalue=current, parent=self, show="*")
         if new is not None:
             secret_map.values[key] = new
             self._refresh_rows()
@@ -190,6 +195,9 @@ class SecretEditor(ttk.Frame):
             return
         new = simpledialog.askstring("Rename key", "New key name:", initialvalue=key, parent=self)
         if not new or new == key:
+            return
+        if new in secret_map.values:
+            messagebox.showinfo("Existing key", "Choose an unused key name.")
             return
         secret_map.values[new] = secret_map.values.pop(key)
         self._refresh_rows()

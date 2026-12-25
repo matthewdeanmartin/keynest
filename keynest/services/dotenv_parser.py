@@ -15,7 +15,7 @@ kept literally so secrets round-trip exactly.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from keynest.model import key_warning, value_warnings
 
@@ -26,6 +26,7 @@ class DotenvParseResult:
 
     values: dict[str, str]
     warnings: list[str]
+    conflicts: set[str] = field(default_factory=set)
 
 
 def _strip_inline_comment(value: str) -> str:
@@ -84,7 +85,8 @@ def parse_dotenv(text: str) -> DotenvParseResult:
     """
     values: dict[str, str] = {}
     warnings: list[str] = []
-    for lineno, raw_line in enumerate(text.splitlines(), start=1):
+    conflicts: set[str] = set()
+    for lineno, raw_line in enumerate(text.removeprefix("\ufeff").splitlines(), start=1):
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
@@ -102,6 +104,8 @@ def parse_dotenv(text: str) -> DotenvParseResult:
             warnings.append(f"Line {lineno}: empty key, skipped.")
             continue
         if key in values:
+            if values[key] != value:
+                conflicts.add(key)
             warnings.append(f"Line {lineno}: duplicate key {key!r} overrides earlier value.")
         kw = key_warning(key)
         if kw:
@@ -109,7 +113,7 @@ def parse_dotenv(text: str) -> DotenvParseResult:
         for vw in value_warnings(value):
             warnings.append(f"Line {lineno}: {key}: {vw}")
         values[key] = value
-    return DotenvParseResult(values=values, warnings=warnings)
+    return DotenvParseResult(values=values, warnings=warnings, conflicts=conflicts)
 
 
 def parse_dotenv_file(path: str) -> DotenvParseResult:

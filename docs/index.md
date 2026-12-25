@@ -17,6 +17,7 @@ receives the values in its environment and must be trusted.
 
 - [Install keynest](installation.md) as an isolated command-line tool with `uv` or `pipx`.
 - Follow the [quick start](usage/quickstart.md) to create and use a secret map.
+- [Adopt a project](usage/projects.md), check its requirements, and launch tasks with selected keys.
 - Use the [CLI reference](usage/cli.md) for every command and option.
 - Read [concepts and storage](concepts.md) to understand secret maps, paths, the local index, and both backends.
 - Learn how [repository-aware defaults](repositories.md) give bare map names a project-specific folder.

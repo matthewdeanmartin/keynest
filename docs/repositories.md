@@ -5,7 +5,7 @@ repository. This lets short commands follow a checkout when it is cloned or move
 
 ```console
 # In a checkout whose origin is github.com/acme/payments:
-keynest set dev API_TOKEN value
+keynest set dev API_TOKEN
 # resolves to /acme.payments/dev
 
 keynest run dev -- python app.py
@@ -42,7 +42,7 @@ folder = "acme.payments"
 default_map = "dev"       # optional
 ```
 
-The same secret-free schema applies: only `folder` and optional `default_map` are accepted. An unknown key
+Both sources support `folder`, optional `default_map`, `keys` and `tasks`. In ordinary map commands, an unknown key
 causes the section to be ignored and detection falls through to the next source.
 
 When both `pyproject.toml` and `.keynest` are present, `[tool.keynest]` in `pyproject.toml` wins.
@@ -62,16 +62,15 @@ folder = "acme.payments"
 default_map = "dev"
 ```
 
-It is designed to be committed. Only `folder` and optional `default_map` keys are accepted; `init-repo` cannot produce
-other fields. A manually edited marker with an unknown key is invalid and automatic detection ignores it, then falls
-back to the remote or directory name. The generated file contains routing names, not secrets, though project and
-environment names may still be sensitive metadata.
+The generated file contains routing names only. Add [requirements and tasks](usage/projects.md) by hand or
+use `adopt` in a project without existing settings to generate requirements. Review all metadata before committing.
+Ordinary map commands ignore invalid markers during automatic detection. Project commands stop on malformed settings.
 
 `default_map` fills a missing name when the CLI receives an empty path or a folder-only path such as `staging/`. Most
 normal usage can simply pass the bare map name.
 
 `init-repo` refuses to overwrite an existing marker unless `--force` is supplied. `--dry-run` reports what it would
-write without creating the file.
+write without creating the file. Using `--force` replaces the entire marker, including any requirements and tasks.
 
 ## Disabling the behavior
 

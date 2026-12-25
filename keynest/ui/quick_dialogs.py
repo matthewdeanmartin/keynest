@@ -55,7 +55,7 @@ class QuickAddPasswordDialog(tk.Toplevel):
 
         ttk.Label(body, text="Value:").grid(row=1, column=0, sticky="w", pady=4)
         self._value_var = tk.StringVar()
-        ttk.Entry(body, textvariable=self._value_var, width=34).grid(row=1, column=1, sticky="ew", pady=4)
+        ttk.Entry(body, textvariable=self._value_var, width=34, show="*").grid(row=1, column=1, sticky="ew", pady=4)
         ttk.Button(body, text="Generate", command=self._generate).grid(row=1, column=2, padx=(4, 0))
 
         ttk.Label(
