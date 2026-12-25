@@ -29,7 +29,7 @@ dependencies = [
 Repository = "https://github.com/matthewdeanmartin/keynest"
 Documentation = "https://keynest.readthedocs.io/en/latest/"
 Changelog = "https://github.com/matthewdeanmartin/keynest/blob/main/CHANGELOG.md"
-homepage = "https://github.com/matthewdeanmartin/keynest"
+homepage = "https://matthewdeanmartin.github.io/keynest/"
 issues = "https://github.com/matthewdeanmartin/keynest/issues/"
 
 [project.scripts]

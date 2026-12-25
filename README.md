@@ -1,5 +1,7 @@
 # keynest
 
+[Product page](https://matthewdeanmartin.github.io/keynest/)
+
 Why? Because you're going to leak your .env files to git someday.
 
 keynest is a local-first secret workbench for individual developers. It keeps named maps (json files) of configuration
