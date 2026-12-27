@@ -4,7 +4,14 @@ version = "0.1.0"
 description = "Developer secret workbench: a pure-Python keystore with GUI and CLI for OS keyring and AWS Secrets Manager"
 readme = "README.md"
 authors = [{ name = "Matthew Martin", email = "matthewdeanmartin@gmail.com" }]
-keywords = ["secrets", "keyring", "aws", "secrets-manager", "credentials", "vault", "developer-tools", "cli", "gui", "tkinter"]
+keywords = [
+    "keyring",
+    "secrets-management",
+    "credentials",
+    "environment-variables",
+    "aws",
+    "aws-secrets-manager",
+]
 license = "MIT"
 requires-python = ">=3.11"
 classifiers = [
@@ -18,6 +25,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Topic :: Security",
 ]
 dependencies = [
     "keyring>=24.0.0",
