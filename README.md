@@ -15,6 +15,8 @@ keynest run dev -- python app.py
 The values are added only to that child process's environment. Your current shell is unchanged and keynest does not
 create a plaintext `.env` file.
 
+![Keynest secret workbench showing the development map for Field Notes, with its three credential values masked](https://raw.githubusercontent.com/matthewdeanmartin/keynest/main/docs/images/secret-workbench.png)
+
 keynest is useful when you:
 
 - switch among several projects or environments and want each one's values grouped together;
