@@ -9,17 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Launch the desktop workbench with `keynest gui`. Browse folders beside the key editor, save with Ctrl+S, and copy a map’s run command without its values.
 - Added `adopt` to inventory dotenv files, import selected keys, verify storage and generate a names-only contract.
 - Added typed project requirements, `doctor`, interactive `setup` and reviewed `start` tasks with scoped environments.
 - Added a desktop project dashboard, map path search, hidden CLI entry and direct generation into storage.
 
 ### Fixed
 
+- Changing maps or closing the workbench offers to save unsaved edits. Both close controls clear a copied secret only when the clipboard still holds that value.
 - Previews suppress raw `get` output and skip AWS setup and health probes. Child options after `--` belong to the child.
 - Import conflicts, duplicate destinations and existing export files require explicit replacement. AWS rename refuses collisions.
 
 ### Changed
 
+- The optional PyPI update check keeps disposable version metadata in the operating system’s temporary directory.
 - Requires Python 3.11 or newer; Python 3.10 is no longer supported.
 
 ## [0.1.0] - 2026-07-01

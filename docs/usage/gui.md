@@ -3,12 +3,10 @@
 Start the Tkinter application with:
 
 ```console
-keynest-gui
+keynest gui
 ```
 
-The window has a backend/folder/map browser on the left, a masked key/value editor in the middle, and common actions
-on the right. It starts in OS-keyring mode. Selecting AWS Secrets Manager opts into AWS network and credential access;
-the default “All” view still queries only the OS keyring on startup.
+The `keynest-gui` launcher opens the same window. Choose a folder and map in the left sidebar to open its masked keys in the editor. The default **All** view queries the OS keyring. Selecting **AWS Secrets Manager** opts into AWS network and credential access.
 
 If launched inside a Git repository, the GUI adds and preselects a folder derived from that repository. New maps,
 quick-added passwords, and pasted `.env` content use the selected repo folder. The banner's **Use /default instead**
@@ -30,16 +28,18 @@ to see terminal output.
 Press **Ctrl+F** to filter map paths across folders. Clear the filter to return to the selected folder.
 New maps, quick add and duplicates require unused names. Pasting refuses conflicts with existing keys.
 
-- **Quick add password** creates `<selected-folder>/<name>` containing one key named `VALUE`; it can generate a random
+- **File → Quick add password** creates `<selected-folder>/<name>` containing one key named `VALUE`; it can generate a random
   value.
-- **Paste .env** previews and merges pasted `KEY=value` lines into a chosen map.
+- **File → Paste .env** previews and merges pasted `KEY=value` lines into a chosen map.
 - **New map** starts an empty map in the selected folder and backend; add keys and save it.
-- Select a row to edit, rename, or delete a key, reveal it temporarily, copy it, or replace it with a generated
+- Select a row and open **Key actions** to edit, rename, or delete a key, reveal it temporarily, copy it, or replace it with a generated
   24-character password.
 - Description and comma-separated tags are stored with OS-keyring index metadata. They are not currently persisted by
   the AWS backend.
-- Map controls can rename/move, duplicate, or delete a whole map. OS deletion is immediate; AWS deletion is scheduled
+- **Map actions** can rename/move, duplicate, or delete a whole map. OS deletion is immediate; AWS deletion is scheduled
   with a seven-day recovery window despite the GUI's generic confirmation wording.
+
+Save with **Save map** or **Ctrl+S**. When you leave an edited map or close the window, choose **Save**, **Discard**, or **Cancel**. A failed save keeps the draft open.
 
 Values are masked only in the interface; masking is not encryption. Revealed values remain in application memory.
 Copy places a value in the shared OS clipboard and schedules a clear after 30 seconds. The clear occurs only if the
@@ -48,7 +48,7 @@ other applications, and malware may still observe the value before it clears.
 
 ## Using maps
 
-The map action shows a `keynest run` terminal command for the selected backend. The project dashboard can launch reviewed tasks. The code
+**Copy run command** copies a Bash invocation for the saved map and backend. Paste it into a terminal and change `python app.py` to your command. The invocation contains the map path and no credential values. The project dashboard can launch reviewed tasks. The code
 viewer provides the same templates as `keynest print-code`. Import updates the in-memory map and requires **Save**;
 export writes a plaintext `.env` after an explicit warning.
 

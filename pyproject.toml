@@ -90,7 +90,6 @@ dev = [
     "pyyaml>=6.0",
     "yamlfix>=1.19.0",
     "interrogate>=1.5.0",
-    "linkcheckmd>=1.4.0",
     "pyenchant>=3.2.2",
     "mkdocs>=1.6.0,<2",
     "mkdocstrings[python]>=0.26.0",
@@ -116,7 +115,9 @@ default-groups = ["dev"]
 [tool.pytest.ini_options]
 minversion = "6.0"
 testpaths = ["tests"]
-addopts = "-q --timeout=60"
+# Tk reads startup scripts via native file descriptors on Windows. Keep them available;
+# the subprocess tests request capfd explicitly when they need child output.
+addopts = "-q --timeout=60 --capture=sys"
 norecursedirs = ["vendor", "scripts", "dist", "build"]
 markers = [
     "slow: performance benchmarks (run with -m slow)",

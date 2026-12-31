@@ -50,7 +50,8 @@ class ClipboardManager:
     def clear_now(self) -> None:
         """Immediately clear the clipboard if it still holds our value."""
         self._cancel_pending()
-        self._auto_clear(None)
+        if self._copied_value is not None:
+            self._auto_clear(None)
 
     def _auto_clear(self, on_clear: Callable[[], None] | None) -> None:
         # Only clear if the clipboard still contains what we put there, so we

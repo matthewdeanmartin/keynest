@@ -7,6 +7,7 @@ from collections.abc import Callable
 from tkinter import ttk
 
 from keynest.model import BackendId, RawCredential, SecretMapRef
+from keynest.ui import theme
 
 BACKEND_CHOICES = ["All", "OS keyring", "AWS Secrets Manager"]
 _LABEL_TO_ID: dict[str, BackendId] = {
@@ -52,7 +53,7 @@ class FolderPanel(ttk.Frame):
             on_show_all_change: Called with the new toggle state when the user
                 flips "show all OS credentials".
         """
-        super().__init__(parent, padding=6)
+        super().__init__(parent, padding=(14, 14), style="Side.TFrame")
         self._on_select_map = on_select_map
         self._on_new_map = on_new_map
         self._on_backend_change = on_backend_change
@@ -68,7 +69,7 @@ class FolderPanel(ttk.Frame):
         # keynest map, or a RawCredential for a read-only OS credential.
         self._visible_rows: list[SecretMapRef | RawCredential] = []
 
-        ttk.Label(self, text="Backend:").pack(anchor="w")
+        ttk.Label(self, text="Storage", style="Side.TLabel").pack(anchor="w")
         self._backend_var = tk.StringVar(value=BACKEND_CHOICES[0])
         backend_box = ttk.Combobox(self, textvariable=self._backend_var, values=BACKEND_CHOICES, state="readonly")
         backend_box.pack(fill="x", pady=(0, 6))
@@ -78,22 +79,23 @@ class FolderPanel(ttk.Frame):
         ttk.Checkbutton(
             self,
             text="Show all OS credentials (names only)",
+            style="Side.TCheckbutton",
             variable=self._show_all_var,
             command=self._show_all_changed,
         ).pack(anchor="w", pady=(0, 6))
 
-        ttk.Label(self, text="Folders").pack(anchor="w")
-        self._folders = tk.Listbox(self, exportselection=False, height=8)
+        ttk.Label(self, text="Folders", style="Side.TLabel").pack(anchor="w")
+        self._folders = self.navigation_list(4)
         self._folders.pack(fill="both", expand=False)
         self._folders.bind("<<ListboxSelect>>", lambda _e: self._folder_selected())
 
-        ttk.Label(self, text="Filter maps by path").pack(anchor="w", pady=(6, 0))
+        ttk.Label(self, text="Find maps by path", style="Side.TLabel").pack(anchor="w", pady=(6, 0))
         self.search = tk.StringVar(self)
         search_box = ttk.Entry(self, textvariable=self.search)
         search_box.pack(fill="x", pady=(0, 4))
         self.winfo_toplevel().bind("<Control-f>", lambda _event: search_box.focus_set())
         self.search.trace_add("write", lambda *_args: self._refresh_maps())
-        self._maps = tk.Listbox(self, exportselection=False, height=12)
+        self._maps = self.navigation_list(5)
         self._maps.pack(fill="both", expand=True)
         self._maps.bind("<<ListboxSelect>>", lambda _e: self._map_selected())
         # Right-click selects the row under the cursor, then shows the context menu.
@@ -105,14 +107,52 @@ class FolderPanel(ttk.Frame):
         self._context_menu.add_separator()
         self._context_menu.add_command(label="Delete", command=self._delete_map)
 
-        buttons = ttk.Frame(self)
-        buttons.pack(fill="x", pady=(6, 0))
-        ttk.Button(buttons, text="New map", command=self._new_map).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Rename...", command=self._rename_map).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Duplicate...", command=self._duplicate_map).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Delete", command=self._delete_map).pack(side="left", padx=2)
+        buttons = ttk.Frame(self, style="Side.TFrame")
+        buttons.pack(fill="x", pady=(8, 0))
+        ttk.Button(buttons, text="New map", command=self._new_map).pack(side="left")
+        more = ttk.Menubutton(buttons, text="Map actions", menu=self._context_menu, takefocus=True)
+        more.pack(side="left", padx=6)
 
-    # -- public API ----------------------------------------------------------
+    def navigation_list(self, height: int) -> tk.Listbox:
+        """Build a keyboard-accessible folder or map list."""
+        return tk.Listbox(
+            self,
+            exportselection=False,
+            height=height,
+            width=22,
+            relief="flat",
+            borderwidth=0,
+            background="white",
+            foreground=theme.INK,
+            activestyle="underline",
+            selectbackground="#345675",
+            selectforeground="white",
+            font="TkTextFont",
+            highlightthickness=1,
+            highlightbackground="#bfccd3",
+            highlightcolor=theme.ACCENT,
+        )
+
+    def highlight(self, ref: SecretMapRef | None) -> None:
+        """Align the browser with the open editor after navigation or cancellation."""
+        self._maps.selection_clear(0, "end")
+        if ref is None:
+            return
+        folders = self._folders.get(0, "end")
+        if ref.folder in folders and self.selected_folder() != ref.folder:
+            self._folders.selection_clear(0, "end")
+            self._folders.selection_set(folders.index(ref.folder))
+            self._refresh_maps()
+        if self.search.get() and ref in self._refs and ref not in self._visible_rows:
+            self.search.set("")
+        if ref in self._visible_rows:
+            index = self._visible_rows.index(ref)
+            self._maps.selection_set(index)
+            self._maps.see(index)
+
+    def set_backend(self, backend: BackendId | None) -> None:
+        """Restore the displayed backend when a switch is cancelled."""
+        self._backend_var.set(next((label for label, value in _LABEL_TO_ID.items() if value == backend), "All"))
 
     def set_data(
         self,

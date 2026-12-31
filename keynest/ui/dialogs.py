@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import simpledialog, ttk
 
 from keynest.services.codegen import Snippet
 from keynest.ui.geometry import center_window
@@ -100,3 +100,35 @@ class CodeViewerDialog(tk.Toplevel):
         if selection:
             self.clipboard_clear()
             self.clipboard_append(self._snippets[selection[0]].code)
+
+
+class DraftDialog(simpledialog.Dialog):
+    """Ask how to leave a draft, with Cancel as the initial focus."""
+
+    def body(self, master: tk.Frame) -> None:
+        """Explain the pending decision without displaying credential values."""
+        ttk.Label(master, text="Save changes to the current map?", style="Section.TLabel", padding=(12, 12)).pack()
+
+    def buttonbox(self) -> None:
+        """Offer explicit save, discard, and cancel choices."""
+        buttons = ttk.Frame(self, padding=(12, 4, 12, 12))
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Save", command=lambda: self.choose("save")).pack(side="left")
+        ttk.Button(buttons, text="Discard", command=lambda: self.choose("discard")).pack(side="left", padx=6)
+        cancel = ttk.Button(buttons, text="Cancel", command=self.cancel)
+        cancel.pack(side="right")
+        self.initial_focus = cancel
+        self.bind("<Escape>", self.cancel)
+        self.bind("<Return>", self.invoke_focused)
+
+    def invoke_focused(self, _event: tk.Event) -> str:
+        """Activate the focused choice with Enter."""
+        focused = self.focus_get()
+        if isinstance(focused, ttk.Button):
+            focused.invoke()
+        return "break"
+
+    def choose(self, decision: str) -> None:
+        """Record an explicit decision before dismissing the modal."""
+        self.result = decision
+        self.cancel()

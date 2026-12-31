@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import argparse
 import io
+import os
 import sys
+import tempfile
+from functools import lru_cache
+from pathlib import Path
 
 from do_i_need_to_upgrade import add_check_command, add_upgrade_command, run_if_upgrade_command
 from do_i_need_to_upgrade.api import check_for_updates
@@ -16,9 +20,25 @@ CHECK_UPDATES_COMMAND = "check-updates"
 UPGRADE_COMMAND = "upgrade"
 
 
+@lru_cache(maxsize=1)
+def update_cache() -> Path:
+    """Keep disposable PyPI metadata in a user-owned directory under OS temp."""
+    temp = Path(tempfile.gettempdir())
+    uid = getattr(os, "getuid", lambda: None)()
+    directory = temp / ("keynest-updates" if uid is None else f"keynest-updates-{uid}")
+    try:
+        directory.mkdir(exist_ok=True, mode=0o700)
+        info = directory.lstat()
+    except OSError:
+        return Path(tempfile.mkdtemp(prefix="keynest-updates-"))
+    if directory.is_symlink() or (uid is not None and (info.st_uid != uid or info.st_mode & 0o077)):
+        return Path(tempfile.mkdtemp(prefix="keynest-updates-"))
+    return directory
+
+
 def settings() -> Settings:
     """Return keynest's embedded update-check settings."""
-    return Settings(dist_name=DIST_NAME, position="start", notify="return-only")
+    return Settings(dist_name=DIST_NAME, position="start", notify="return-only", cache_dir=update_cache())
 
 
 def add_commands(subparsers: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]

@@ -28,7 +28,7 @@ import os
 import sys
 from collections.abc import Sequence
 
-from keynest import project_cli
+from keynest import app, project_cli
 from keynest.__about__ import __version__
 from keynest.backends.base import BackendError, SecretBackend, SecretMapNotFound
 from keynest.backends.registry import get_backend
@@ -534,6 +534,11 @@ def cmd_init_repo(args: argparse.Namespace) -> int:
 # -- parser ------------------------------------------------------------------
 
 
+def cmd_gui(_args: argparse.Namespace) -> int:
+    """Open the same workbench as the keynest-gui console script."""
+    return app.main()
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argparse parser for the keynest CLI."""
     parser = argparse.ArgumentParser(
@@ -560,6 +565,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("gui", help="Open the Tkinter secret workbench.").set_defaults(func=cmd_gui)
 
     p_list = sub.add_parser("list", parents=[common], help="List secret maps.")
     p_list.add_argument("--folder", help="Filter by folder.")

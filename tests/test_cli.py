@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -100,3 +101,16 @@ def test_app_main_suppresses_duplicate_exit_notice(capsys: pytest.CaptureFixture
 
     assert rc == 0
     assert capsys.readouterr().err == "same notice\n"
+
+
+def test_update_metadata_uses_os_temp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from keynest import upgrade_integration
+
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
+    upgrade_integration.update_cache.cache_clear()
+    try:
+        cache = upgrade_integration.update_cache()
+        assert cache.is_dir() and cache.parent == tmp_path
+        assert upgrade_integration.settings().cache_dir == cache
+    finally:
+        upgrade_integration.update_cache.cache_clear()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from keynest.services.aws_wizard import WizardStep
 from keynest.ui.aws_wizard import AwsWizardDialog
 
@@ -31,6 +33,7 @@ def test_show_failure_marks_fail(tk_root):
     dialog.destroy()
 
 
+@pytest.mark.integration
 def test_copy_policy_puts_text_on_clipboard(tk_root):
     dialog = AwsWizardDialog(tk_root)
     dialog._show([WizardStep("policy", True, "ok", {"policy": "POLICY-BODY"})])

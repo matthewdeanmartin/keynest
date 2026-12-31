@@ -6,6 +6,8 @@ import json
 import sys
 from typing import Any, cast
 
+import pytest
+
 from keynest.model import SecretMap
 from keynest.services import codegen, value_tools
 from keynest.services.audit import AuditEvent, AuditLog
@@ -54,6 +56,7 @@ def test_build_environment_merges_and_coerces():
     assert "NONE" not in env
 
 
+@pytest.mark.integration
 def test_run_with_secrets_injects_env():
     rc = run_with_secrets(
         _map(KEYNEST_TEST_VAR="abc"),

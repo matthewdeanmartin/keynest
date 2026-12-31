@@ -7,6 +7,7 @@ generated code has zero dependency on this tool.
 
 from __future__ import annotations
 
+import shlex
 from dataclasses import dataclass
 
 from keynest.model import (
@@ -50,10 +51,12 @@ def run_target(secret_map: SecretMap) -> str:
 
 def bash_run(secret_map: SecretMap, command: str = "python app.py") -> Snippet:
     """Generate the recommended ``keynest run`` Bash command."""
+    path = shlex.quote(secret_map.path.lstrip("/"))
+    flag = "--aws " if secret_map.backend == "aws-secrets-manager" else ""
     return Snippet(
         title="Bash: keynest run (recommended)",
         language="bash",
-        code=f"keynest run {run_target(secret_map)} -- {command}",
+        code=f"keynest run {flag}{path} -- {command}",
     )
 
 

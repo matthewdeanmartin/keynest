@@ -21,7 +21,7 @@ receives the values in its environment and must be trusted.
 - Use the [CLI reference](usage/cli.md) for every command and option.
 - Read [concepts and storage](concepts.md) to understand secret maps, paths, the local index, and both backends.
 - Learn how [repository-aware defaults](repositories.md) give bare map names a project-specific folder.
-- Read the [GUI guide](usage/gui.md) for the three-panel desktop application.
+- Read the [GUI guide](usage/gui.md) for the desktop workbench.
 - Configure the [AWS Secrets Manager backend](aws.md) when local OS storage is not enough.
 - Review the [security model and limitations](security.md) before relying on keynest for sensitive work.
 

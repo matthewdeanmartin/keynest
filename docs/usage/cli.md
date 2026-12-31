@@ -22,6 +22,8 @@ For `run`, put common options before the map path because everything after the p
 keynest run --aws --profile personal --region us-east-1 my-app/dev -- python app.py
 ```
 
+Run `keynest gui` to open the [desktop workbench](gui.md).
+
 ## Paths, repositories, and exit status
 
 Use `folder/name` or `/folder/name`. An explicit path always means exactly what it says. Inside a detected Git

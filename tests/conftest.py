@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 from collections.abc import Iterator
 
 import keyring
@@ -75,7 +76,13 @@ def devsecrets_home(tmp_path, monkeypatch) -> str:
 
 
 @pytest.fixture
-def tk_root() -> Iterator[object]:
+def clean_tcl() -> None:
+    """Finalize the preceding interpreter before Tk loads its next startup scripts."""
+    gc.collect()
+
+
+@pytest.fixture
+def tk_root(clean_tcl: None) -> Iterator[object]:
     """Provide a hidden Tk root window, skipping the test if no display exists.
 
     The widget tests are light integration tests: they build real Tk widgets on

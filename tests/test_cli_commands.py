@@ -13,6 +13,7 @@ def _isolate(mem_keyring, devsecrets_home):
     return None
 
 
+@pytest.mark.integration
 def test_set_list_get(capsys):
     assert main(["set", "my-app/dev", "DATABASE_URL", "postgres://x"]) == 0
     assert main(["list"]) == 0
@@ -23,16 +24,19 @@ def test_set_list_get(capsys):
     assert capsys.readouterr().out.strip() == "postgres://x"
 
 
+@pytest.mark.integration
 def test_get_missing_key_returns_2(capsys):
     main(["set", "my-app/dev", "A", "1"])
     capsys.readouterr()
     assert main(["get", "my-app/dev", "MISSING"]) == 2
 
 
+@pytest.mark.integration
 def test_get_missing_map_returns_2():
     assert main(["get", "nope/nope", "X"]) == 2
 
 
+@pytest.mark.integration
 def test_run_injects_environment():
     main(["set", "my-app/dev", "KEYNEST_RUNTEST", "yes"])
     rc = main(
@@ -48,6 +52,7 @@ def test_run_injects_environment():
     assert rc == 0
 
 
+@pytest.mark.integration
 def test_export_requires_flag(tmp_path):
     main(["set", "my-app/dev", "A", "1"])
     dest = tmp_path / "out.env"
@@ -57,6 +62,7 @@ def test_export_requires_flag(tmp_path):
     assert "A=1" in dest.read_text()
 
 
+@pytest.mark.integration
 def test_import_env(tmp_path, capsys):
     env = tmp_path / ".env"
     env.write_text("A=1\nB=two\n")
@@ -66,6 +72,7 @@ def test_import_env(tmp_path, capsys):
     assert capsys.readouterr().out.strip() == "two"
 
 
+@pytest.mark.integration
 def test_print_code_python(capsys):
     main(["set", "my-app/dev", "DATABASE_URL", "x"])
     capsys.readouterr()
@@ -81,6 +88,7 @@ def test_aws_policy_with_explicit_account(capsys):
     assert "devsecrets/my-app/*" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_health_os_keyring(capsys):
     assert main(["health"]) == 0
     assert "os-keyring" in capsys.readouterr().out
@@ -128,6 +136,7 @@ def test_aws_setup_failed_step_returns_1(capsys, monkeypatch):
 # -- Phase 5 commands --------------------------------------------------------
 
 
+@pytest.mark.integration
 def test_diff(capsys):
     main(["set", "app/dev", "A", "1"])
     main(["set", "app/dev", "B", "2"])
@@ -139,6 +148,7 @@ def test_diff(capsys):
     assert "- A" in out and "+ C" in out and "~ B" in out
 
 
+@pytest.mark.integration
 def test_lint_returns_1_on_findings(capsys):
     main(["set", "app/dev", "bad-key", "v"])
     capsys.readouterr()
@@ -146,6 +156,7 @@ def test_lint_returns_1_on_findings(capsys):
     assert "bad-key" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_lint_clean(capsys):
     main(["set", "app/dev", "GOOD_KEY", "v"])
     capsys.readouterr()
@@ -153,6 +164,7 @@ def test_lint_clean(capsys):
     assert "clean" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_redact_export_hides_value(capsys):
     main(["set", "app/dev", "PASSWORD", "hunter2"])
     capsys.readouterr()
@@ -161,6 +173,7 @@ def test_redact_export_hides_value(capsys):
     assert "hunter2" not in out and "REDACTED" in out
 
 
+@pytest.mark.integration
 def test_duplicate(capsys):
     main(["set", "app/dev", "A", "1"])
     capsys.readouterr()
@@ -170,6 +183,7 @@ def test_duplicate(capsys):
     assert capsys.readouterr().out.strip() == "1"
 
 
+@pytest.mark.integration
 def test_stale_lists_zero_day(capsys):
     main(["set", "app/dev", "A", "1"])
     capsys.readouterr()
@@ -177,6 +191,7 @@ def test_stale_lists_zero_day(capsys):
     assert "/app/dev" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_recent_after_get(capsys):
     main(["set", "app/dev", "A", "1"])
     main(["get", "app/dev", "A"])
@@ -186,11 +201,13 @@ def test_recent_after_get(capsys):
     assert "get" in out and "/app/dev" in out
 
 
+@pytest.mark.integration
 def test_diagnostics_runs(capsys):
     assert main(["diagnostics"]) == 0
     assert "keyring backend" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_backup_index(capsys):
     main(["set", "app/dev", "A", "1"])
     capsys.readouterr()
@@ -201,6 +218,7 @@ def test_backup_index(capsys):
 # -- dry-run -----------------------------------------------------------------
 
 
+@pytest.mark.integration
 def test_set_dry_run_does_not_persist(capsys):
     assert main(["set", "app/dev", "A", "1", "--dry-run"]) == 0
     assert "[dry-run]" in capsys.readouterr().out
@@ -208,6 +226,7 @@ def test_set_dry_run_does_not_persist(capsys):
     assert main(["get", "app/dev", "A"]) == 2
 
 
+@pytest.mark.integration
 def test_run_dry_run_does_not_execute(capsys):
     main(["set", "app/dev", "A", "1"])
     capsys.readouterr()
@@ -216,6 +235,7 @@ def test_run_dry_run_does_not_execute(capsys):
     assert "[dry-run]" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_export_dry_run_writes_nothing(tmp_path, capsys):
     main(["set", "app/dev", "A", "1"])
     dest = tmp_path / "out.env"
@@ -226,6 +246,7 @@ def test_export_dry_run_writes_nothing(tmp_path, capsys):
     assert "[dry-run]" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_import_dry_run_does_not_persist(tmp_path, capsys):
     env = tmp_path / ".env"
     env.write_text("A=1\n")
@@ -238,6 +259,7 @@ def test_import_dry_run_does_not_persist(tmp_path, capsys):
 # -- delete / rename ---------------------------------------------------------- #
 
 
+@pytest.mark.integration
 def test_delete_prompt_declined_keeps_map(capsys, monkeypatch):
     main(["set", "my-app/dev", "A", "1"])
     monkeypatch.setattr("builtins.input", lambda prompt: "n")
@@ -246,6 +268,7 @@ def test_delete_prompt_declined_keeps_map(capsys, monkeypatch):
     assert main(["get", "my-app/dev", "A"]) == 0
 
 
+@pytest.mark.integration
 def test_delete_prompt_accepted_removes_map(capsys, monkeypatch):
     main(["set", "my-app/dev", "A", "1"])
     monkeypatch.setattr("builtins.input", lambda prompt: "y")
@@ -254,6 +277,7 @@ def test_delete_prompt_accepted_removes_map(capsys, monkeypatch):
     assert main(["get", "my-app/dev", "A"]) == 2
 
 
+@pytest.mark.integration
 def test_delete_yes_skips_prompt(capsys, monkeypatch):
     main(["set", "my-app/dev", "A", "1"])
     monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("--yes must not prompt"))
@@ -262,10 +286,12 @@ def test_delete_yes_skips_prompt(capsys, monkeypatch):
     assert main(["get", "my-app/dev", "A"]) == 2
 
 
+@pytest.mark.integration
 def test_delete_missing_map_returns_2():
     assert main(["delete", "nope/nope", "--yes"]) == 2
 
 
+@pytest.mark.integration
 def test_delete_dry_run_keeps_map(capsys):
     main(["set", "my-app/dev", "A", "1"])
     capsys.readouterr()
@@ -274,6 +300,7 @@ def test_delete_dry_run_keeps_map(capsys):
     assert main(["get", "my-app/dev", "A"]) == 0
 
 
+@pytest.mark.integration
 def test_rename_moves_map(capsys):
     main(["set", "my-app/dev", "A", "1"])
     assert main(["rename", "my-app/dev", "my-app/staging"]) == 0
@@ -282,6 +309,7 @@ def test_rename_moves_map(capsys):
     assert main(["get", "my-app/dev", "A"]) == 2
 
 
+@pytest.mark.integration
 def test_rename_onto_existing_map_returns_1(capsys):
     main(["set", "app/one", "A", "1"])
     main(["set", "app/two", "B", "2"])
@@ -293,6 +321,7 @@ def test_rename_onto_existing_map_returns_1(capsys):
     assert main(["get", "app/two", "B"]) == 0
 
 
+@pytest.mark.integration
 def test_rename_same_path_is_noop(capsys):
     main(["set", "app/dev", "A", "1"])
     capsys.readouterr()
@@ -300,6 +329,7 @@ def test_rename_same_path_is_noop(capsys):
     assert "nothing to do" in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_rename_dry_run_does_not_move(capsys):
     main(["set", "app/dev", "A", "1"])
     capsys.readouterr()

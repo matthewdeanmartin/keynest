@@ -1,4 +1,4 @@
-"""Light integration tests for the Tk panels and dialogs.
+"""Widget unit tests for individual Tk panels and dialogs.
 
 These build real widgets on a hidden root and drive them through their public
 APIs (and the internal handlers the buttons bind to), asserting on observable
@@ -6,6 +6,8 @@ widget state. Modal dialog calls are stubbed where unavoidable.
 """
 
 from __future__ import annotations
+
+import tkinter as tk
 
 from keynest.model import SecretMap, SecretMapRef
 from keynest.services import codegen
@@ -201,20 +203,20 @@ def test_editor_save_collects_description_and_tags(tk_root):
     editor.load(SecretMap(backend="os-keyring", folder="f", name="m", values={"A": "v"}))
     editor._desc_var.set("  my desc  ")
     editor._tags_var.set("one, two ,three")
-    editor._save()
+    editor.save()
     assert len(saved) == 1
     assert saved[0].description == "my desc"
     assert saved[0].tags == ["one", "two", "three"]
 
 
-def test_editor_generate_fills_and_reveals(tk_root):
+def test_editor_generate_fills_and_masks(tk_root):
     editor = _editor(tk_root)
     sm = SecretMap(backend="os-keyring", folder="f", name="m", values={"TOKEN": ""})
     editor.load(sm)
     editor._tree.selection_set("TOKEN")
     editor._generate_value()
     assert sm.values["TOKEN"]  # non-empty generated value
-    assert editor._tree.item("TOKEN", "values")[1] == sm.values["TOKEN"]  # revealed
+    assert editor._tree.item("TOKEN", "values")[1] == MASK
 
 
 def test_editor_clear_resets_title(tk_root):
@@ -301,7 +303,7 @@ def test_editor_readonly_blocks_mutation(tk_root, monkeypatch):
     # Save must not call on_save; mutation must surface the read-only notice.
     saved = []
     editor._on_save = saved.append
-    editor._save()
+    editor.save()
     editor._add_key()
     assert not saved
     assert infos and all(t == "Read-only" for t in infos)
@@ -319,7 +321,6 @@ def test_editor_load_clears_readonly(tk_root):
 
 
 def test_text_dialog_shows_content(tk_root):
-    import tkinter as tk
     from typing import cast
 
     dialog = TextDialog(tk_root, "Title", "hello world")
@@ -333,7 +334,6 @@ def test_text_dialog_shows_content(tk_root):
 
 
 def test_text_dialog_no_wrap_for_code(tk_root):
-    import tkinter as tk
     from typing import cast
 
     dialog = TextDialog(tk_root, "Code", "x = 1", wrap=False)
@@ -349,3 +349,12 @@ def test_code_viewer_shows_first_snippet(tk_root):
     shown = dialog._text.get("1.0", "end")
     assert snippets[0].code.strip() in shown
     dialog.destroy()
+
+
+def test_aws_map_only_offers_fields_the_backend_persists(tk_root: tk.Tk) -> None:
+    editor = _editor(tk_root)
+    editor.load(SecretMap(backend="aws-secrets-manager", folder="demo", name="prod"))
+    assert editor.add_button.instate(["!disabled"])
+    assert editor.description.instate(["disabled"])
+    assert editor.tags.instate(["disabled"])
+    assert not editor.dirty

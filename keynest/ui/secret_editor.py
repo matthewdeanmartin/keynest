@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
+from copy import deepcopy
+from dataclasses import replace
 from tkinter import messagebox, simpledialog, ttk
 
 from keynest.model import SecretMap, key_warning
@@ -18,7 +20,7 @@ class SecretEditor(ttk.Frame):
     def __init__(
         self,
         parent: tk.Misc,
-        on_save: Callable[[SecretMap], None],
+        on_save: Callable[[SecretMap], bool | None],
         on_copy_value: Callable[[str, str], None],
     ) -> None:
         """Create the editor.
@@ -28,7 +30,9 @@ class SecretEditor(ttk.Frame):
             on_save: Callback invoked with the edited map when the user saves.
             on_copy_value: Callback ``(key, value)`` for per-row copy.
         """
-        super().__init__(parent, padding=8)
+        super().__init__(parent, padding=(18, 12))
+        self.saved: SecretMap | None = None
+        self.new = False
         self._on_save = on_save
         self._on_copy_value = on_copy_value
         self._map: SecretMap | None = None
@@ -39,50 +43,99 @@ class SecretEditor(ttk.Frame):
 
         header = ttk.Frame(self)
         header.pack(fill="x")
-        self._title = ttk.Label(header, text="(no secret map selected)", font=("", 11, "bold"))
+        self._title = ttk.Label(header, text="(no secret map selected)", style="Title.TLabel")
         self._title.pack(side="left")
-        self._backend_label = ttk.Label(header, text="")
+        self._backend_label = ttk.Label(header, text="", style="Detail.TLabel")
         self._backend_label.pack(side="right")
 
         meta = ttk.Frame(self)
-        meta.pack(fill="x", pady=(6, 4))
-        ttk.Label(meta, text="Description:").grid(row=0, column=0, sticky="w")
+        meta.pack(fill="x", pady=(12, 8))
+        ttk.Label(meta, text="Description").grid(row=0, column=0, sticky="w")
         self._desc_var = tk.StringVar()
-        ttk.Entry(meta, textvariable=self._desc_var).grid(row=0, column=1, sticky="ew", padx=4)
-        ttk.Label(meta, text="Tags:").grid(row=1, column=0, sticky="w")
+        self.description = ttk.Entry(meta, textvariable=self._desc_var)
+        self.description.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=2)
+        ttk.Label(meta, text="Tags").grid(row=1, column=0, sticky="w")
         self._tags_var = tk.StringVar()
-        ttk.Entry(meta, textvariable=self._tags_var).grid(row=1, column=1, sticky="ew", padx=4)
+        self.tags = ttk.Entry(meta, textvariable=self._tags_var)
+        self.tags.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=2)
         meta.columnconfigure(1, weight=1)
 
-        columns = ("key", "value", "kind")
-        self._tree = ttk.Treeview(self, columns=columns, show="headings", height=10)
-        self._tree.heading("key", text="KEY")
-        self._tree.heading("value", text="VALUE")
-        self._tree.heading("kind", text="KIND")
-        self._tree.column("key", width=180)
-        self._tree.column("value", width=260)
-        self._tree.column("kind", width=80, anchor="center")
-        self._tree.pack(fill="both", expand=True, pady=4)
-        self._tree.bind("<Double-1>", lambda _e: self._toggle_reveal())
-
-        controls = ttk.Frame(self)
-        controls.pack(fill="x", pady=(4, 0))
-        for text, command in (
-            ("Add key", self._add_key),
+        tools = ttk.Frame(self)
+        tools.pack(fill="x", pady=(6, 4))
+        self.key_count = ttk.Label(tools, text="Keys", style="Section.TLabel")
+        self.key_count.pack(side="left")
+        self.key_actions = ttk.Menubutton(tools, text="Key actions", takefocus=True)
+        menu = tk.Menu(self.key_actions, tearoff=False)
+        for label, command in (
             ("Edit value", self._edit_value),
             ("Rename key", self._rename_key),
-            ("Delete key", self._delete_key),
-            ("Reveal", self._toggle_reveal),
+            ("Reveal / hide", self._toggle_reveal),
             ("Copy value", self._copy_value),
-            ("Generate", self._generate_value),
-            ("Save", self._save),
+            ("Generate value", self._generate_value),
+            ("Delete key", self._delete_key),
         ):
-            ttk.Button(controls, text=text, command=command).pack(side="left", padx=2)
+            menu.add_command(label=label, command=command)
+        self.key_actions.configure(menu=menu)
+        self.key_actions.pack(side="right")
+        self.add_button = ttk.Button(tools, text="Add key", command=self._add_key)
+        self.add_button.pack(side="right", padx=6)
 
-    # -- public API ----------------------------------------------------------
+        grid = ttk.Frame(self)
+        grid.pack(fill="both", expand=True)
+        self._tree = ttk.Treeview(
+            grid, columns=("key", "value", "kind"), show="headings", height=6, selectmode="browse"
+        )
+        for column, label, width in (("key", "Key name", 205), ("value", "Value", 150), ("kind", "Kind", 76)):
+            self._tree.heading(column, text=label, anchor="w")
+            self._tree.column(column, width=width, minwidth=50, anchor="w")
+        scroll = ttk.Scrollbar(grid, orient="vertical", command=self._tree.yview)
+        self._tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self._tree.pack(fill="both", expand=True)
+        self._tree.tag_configure("alternate", background="#f3f6f7")
+        self._tree.bind("<Double-1>", lambda _e: self._toggle_reveal())
+        self._tree.bind("<Return>", lambda _e: self._edit_value())
+        self._tree.bind("<<TreeviewSelect>>", lambda _e: self.update_state())
 
-    def load(self, secret_map: SecretMap | None) -> None:
+        footer = ttk.Frame(self)
+        footer.pack(fill="x", pady=(10, 0))
+        self.state_label = ttk.Label(footer, style="State.TLabel")
+        self.state_label.pack(side="left")
+        self.save_button = ttk.Button(footer, text="Save map", style="Primary.TButton", command=self.save)
+        self.save_button.pack(side="right")
+        for variable in (self._desc_var, self._tags_var):
+            variable.trace_add("write", lambda *_args: self.update_state())
+        self.update_state()
+
+    @property
+    def dirty(self) -> bool:
+        """Return whether the editable draft differs from the saved map."""
+        if self._map is None or self.saved is None:
+            return False
+        draft = replace(self._map, description=self._desc_var.get().strip(), tags=self.tag_values())
+        return self.new or draft != self.saved
+
+    def tag_values(self) -> list[str]:
+        """Read the comma-separated tag field."""
+        return [tag.strip() for tag in self._tags_var.get().split(",") if tag.strip()]
+
+    def update_state(self) -> None:
+        """Keep available commands and the save state aligned with the selection."""
+        editable = self._map is not None
+        self.add_button.state(["!disabled" if editable else "disabled"])
+        local_metadata = self._map is not None and self._map.backend == "os-keyring"
+        for widget in (self.description, self.tags):
+            widget.state(["!disabled" if local_metadata else "disabled"])
+        self.key_actions.state(["!disabled" if editable and self._selected_key() else "disabled"])
+        self.save_button.state(["!disabled" if self.dirty else "disabled"])
+        state = "Unsaved changes" if self.dirty else "Saved"
+        self.state_label.configure(text=state if editable else ("Read-only" if self._readonly else ""))
+        self.key_count.configure(text=f"Keys ({len(self._map.values)})" if self._map else "Keys")
+
+    def load(self, secret_map: SecretMap | None, *, new: bool = False) -> None:
         """Display ``secret_map`` (or clear the panel when ``None``)."""
+        self.new = new
+        self.saved = deepcopy(secret_map)
         self._map = secret_map
         self._readonly = False
         self._revealed.clear()
@@ -91,13 +144,13 @@ class SecretEditor(ttk.Frame):
             self._backend_label.configure(text="")
             self._desc_var.set("")
             self._tags_var.set("")
-            self._refresh_rows()
+            self.refresh_rows()
             return
         self._title.configure(text=secret_map.path)
         self._backend_label.configure(text=secret_map.backend)
         self._desc_var.set(secret_map.description)
         self._tags_var.set(", ".join(secret_map.tags))
-        self._refresh_rows()
+        self.refresh_rows()
 
     def load_readonly(
         self,
@@ -118,6 +171,8 @@ class SecretEditor(ttk.Frame):
             description: Free text shown in the description field.
             value_rows: Optional ``(label, shown_value)`` rows to display.
         """
+        self.saved = None
+        self.new = False
         self._map = None
         self._readonly = True
         self._revealed.clear()
@@ -131,15 +186,21 @@ class SecretEditor(ttk.Frame):
 
     # -- internals -----------------------------------------------------------
 
-    def _refresh_rows(self) -> None:
+    def refresh_rows(self) -> None:
+        """Redraw the draft with masked values and preserve the selected key."""
+        selected = self._selected_key()
         self._tree.delete(*self._tree.get_children())
+        self.update_state()
         if self._map is None:
             return
-        for key in self._map.keys:
+        for index, key in enumerate(self._map.keys):
             raw = self._map.values[key]
             shown = str(raw) if key in self._revealed else MASK
             kind = "config" if not self._map.is_secret_key(key) else "secret"
-            self._tree.insert("", "end", iid=key, values=(key, shown, kind))
+            self._tree.insert("", "end", iid=key, values=(key, shown, kind), tags=("alternate",) if index % 2 else ())
+        if selected and self._tree.exists(selected):
+            self._tree.selection_set(selected)
+        self.update_state()
 
     def _selected_key(self) -> str | None:
         selection = self._tree.selection()
@@ -173,7 +234,7 @@ class SecretEditor(ttk.Frame):
         if value is None:
             return
         secret_map.values[key] = value
-        self._refresh_rows()
+        self.refresh_rows()
 
     def _edit_value(self) -> None:
         if (secret_map := self._require_map()) is None:
@@ -185,7 +246,7 @@ class SecretEditor(ttk.Frame):
         new = simpledialog.askstring("Edit value", f"Value for {key}:", initialvalue=current, parent=self, show="*")
         if new is not None:
             secret_map.values[key] = new
-            self._refresh_rows()
+            self.refresh_rows()
 
     def _rename_key(self) -> None:
         if (secret_map := self._require_map()) is None:
@@ -199,8 +260,10 @@ class SecretEditor(ttk.Frame):
         if new in secret_map.values:
             messagebox.showinfo("Existing key", "Choose an unused key name.")
             return
+        self._revealed.discard(key)
+        secret_map.non_secret_keys = [new if old == key else old for old in secret_map.non_secret_keys]
         secret_map.values[new] = secret_map.values.pop(key)
-        self._refresh_rows()
+        self.refresh_rows()
 
     def _delete_key(self) -> None:
         if (secret_map := self._require_map()) is None:
@@ -209,18 +272,20 @@ class SecretEditor(ttk.Frame):
         if key is None:
             return
         if messagebox.askyesno("Delete key", f"Delete key {key!r}?"):
+            self._revealed.discard(key)
+            secret_map.non_secret_keys = [item for item in secret_map.non_secret_keys if item != key]
             secret_map.values.pop(key, None)
-            self._refresh_rows()
+            self.refresh_rows()
 
     def _toggle_reveal(self) -> None:
         key = self._selected_key()
-        if key is None:
+        if key is None or self._map is None:
             return
         if key in self._revealed:
             self._revealed.discard(key)
         else:
             self._revealed.add(key)
-        self._refresh_rows()
+        self.refresh_rows()
 
     def _copy_value(self) -> None:
         if (secret_map := self._require_map()) is None:
@@ -238,12 +303,18 @@ class SecretEditor(ttk.Frame):
             messagebox.showinfo("Generate", "Select a key to fill with a generated value.")
             return
         secret_map.values[key] = value_tools.generate_password()
-        self._revealed.add(key)
-        self._refresh_rows()
+        self._revealed.discard(key)
+        self.refresh_rows()
 
-    def _save(self) -> None:
+    def save(self) -> bool:
+        """Persist the draft and advance its baseline only after a successful write."""
         if (secret_map := self._require_map()) is None:
-            return
+            return False
         secret_map.description = self._desc_var.get().strip()
-        secret_map.tags = [t.strip() for t in self._tags_var.get().split(",") if t.strip()]
-        self._on_save(secret_map)
+        secret_map.tags = self.tag_values()
+        if self._on_save(secret_map) is False:
+            return False
+        self.saved = deepcopy(secret_map)
+        self.new = False
+        self.update_state()
+        return True

@@ -7,6 +7,8 @@ import pytest
 from keynest.cli import main
 from keynest.services import repo_context
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture(autouse=True)
 def _isolate(mem_keyring, devsecrets_home):

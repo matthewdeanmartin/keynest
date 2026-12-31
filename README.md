@@ -15,7 +15,9 @@ keynest run dev -- python app.py
 The values are added only to that child process's environment. Your current shell is unchanged and keynest does not
 create a plaintext `.env` file.
 
-![Keynest secret workbench showing the development map for Field Notes, with its three credential values masked](https://raw.githubusercontent.com/matthewdeanmartin/keynest/main/docs/images/secret-workbench.png)
+Open the desktop workbench with `keynest gui`. Select a map to edit its masked keys, save with Ctrl+S, or copy its run command.
+
+![Keynest secret workbench showing the development map for Field Notes, with five masked keys and an unsaved tag edit](https://raw.githubusercontent.com/matthewdeanmartin/keynest/main/docs/images/secret-workbench.png)
 
 keynest is useful when you:
 
@@ -53,7 +55,7 @@ Plain pip also works:
 pip install keynest
 ```
 
-The package installs `keynest` and `keynest-gui`. Linux users may also need their distribution's Tkinter package and
+Both `keynest gui` and `keynest-gui` open the same Tkinter workbench. Linux users may also need their distribution's Tkinter package and
 a running Secret Service or KWallet session.
 
 ## Quick start

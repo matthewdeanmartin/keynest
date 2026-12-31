@@ -19,9 +19,11 @@ from keynest.services.index_store import IndexStore
 from keynest.ui.main_window import MainWindow
 from keynest.ui.project_dialog import ProjectDialog
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
-def window(mem_keyring, devsecrets_home, monkeypatch):
+def window(clean_tcl, mem_keyring, devsecrets_home, monkeypatch):
     """A live MainWindow over the in-memory keyring; destroyed on teardown.
 
     Repo detection is disabled by default so tests don't depend on the ambient
@@ -51,7 +53,7 @@ def window(mem_keyring, devsecrets_home, monkeypatch):
 
 
 @pytest.fixture
-def repo_window(mem_keyring, devsecrets_home, monkeypatch, tmp_path):
+def repo_window(clean_tcl, mem_keyring, devsecrets_home, monkeypatch, tmp_path):
     """A MainWindow launched as if inside the github.com/acme/acme-api repo."""
     import tkinter as tk
 
@@ -318,7 +320,7 @@ def test_generate_code_opens_viewer(window, monkeypatch):
 # -- update checking ----------------------------------------------------------- #
 
 
-def test_startup_update_notice_lands_in_status_bar(mem_keyring, devsecrets_home, monkeypatch):
+def test_startup_update_notice_lands_in_status_bar(clean_tcl, mem_keyring, devsecrets_home, monkeypatch):
     import tkinter as tk
 
     from keynest.ui import main_window as mw

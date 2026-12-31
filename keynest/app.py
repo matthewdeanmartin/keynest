@@ -1,6 +1,6 @@
 """Tkinter application entry point for keynest.
 
-Launch with ``python -m keynest.app`` or the ``keynest-gui`` console script.
+Launch with ``keynest gui``, ``keynest-gui``, or ``python -m keynest.app``.
 """
 
 from __future__ import annotations

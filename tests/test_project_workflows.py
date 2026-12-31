@@ -18,6 +18,7 @@ from keynest.model import SecretMap
 from keynest.services import adoption, repo_context
 from keynest.services.audit import AuditLog
 from keynest.services.contract import Requirement, parse_contract
+from keynest.services.dotenv_parser import parse_dotenv
 from keynest.services.project import Project
 
 pytestmark = pytest.mark.usefixtures("mem_keyring", "devsecrets_home")
@@ -52,6 +53,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
+@pytest.mark.integration
 def test_hidden_entry_and_previews(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """No previews prompt, start probes, print values or write audit records."""
     with patch("getpass.getpass", return_value="sensitive-data") as prompt:
@@ -72,6 +74,7 @@ def test_hidden_entry_and_previews(repo: Path, capsys: pytest.CaptureFixture[str
     assert not (repo / ".keynest").exists()
 
 
+@pytest.mark.integration
 def test_generate_search_and_collisions(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Check explicit opt-in for regenerating, replacing maps, importing and exporting."""
     backend = OsKeyringBackend()
@@ -98,6 +101,7 @@ def test_generate_search_and_collisions(repo: Path, capsys: pytest.CaptureFixtur
     assert original in path.read_text(encoding="utf-8")
 
 
+@pytest.mark.integration
 def test_adoption_round_trip(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Adoption is explicit, selective and secret-free outside the destination."""
     env = repo / ".env"
@@ -131,6 +135,7 @@ def test_adoption_round_trip(repo: Path, capsys: pytest.CaptureFixture[str]) -> 
         assert value not in contents + output.out + output.err
 
 
+@pytest.mark.integration
 def test_template_names_only(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Use a template to set up a fresh checkout without storing its placeholders."""
     (repo / ".env.example").write_text("\ufeffTOKEN=placeholder\n", encoding="utf-8")
@@ -145,6 +150,7 @@ def test_template_names_only(repo: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert "placeholder" not in capsys.readouterr().out
 
 
+@pytest.mark.integration
 def test_existing_settings_and_conflicts(repo: Path) -> None:
     """Do not overwrite project files or key values without approval."""
     marker = repo / ".keynest"
@@ -160,15 +166,15 @@ def test_existing_settings_and_conflicts(repo: Path) -> None:
     assert marker.read_text(encoding="utf-8") == SETTINGS
 
 
-def test_readback_failure(repo: Path) -> None:
+def test_readback_failure(tmp_path: Path) -> None:
     """Never generate a marker when storage verification fails."""
-    (repo / ".env").write_text("SECRET=hidden", encoding="utf-8")
+    source = adoption.Source(".env", parse_dotenv("SECRET=hidden"))
     backend = Mock()
     target = SecretMap("os-keyring", "sample", "dev")
     backend.get_secret_map.return_value = SecretMap("os-keyring", "sample", "dev")
     with pytest.raises(ValueError, match="verification failed"):
-        adoption.adopt(repo, backend, target, adoption.discover(repo)[0], None)
-    assert not (repo / ".keynest").exists()
+        adoption.adopt(tmp_path, backend, target, source, None)
+    assert not (tmp_path / ".keynest").exists()
 
 
 @pytest.mark.parametrize(
@@ -193,6 +199,7 @@ def test_reject_invalid_contract(data: dict[str, object]) -> None:
         parse_contract({"folder": "app", **data})
 
 
+@pytest.mark.integration
 def test_setup_is_atomic_and_redacted(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Discard all answers on cancellation, validate without revealing values and skip optional keys."""
     (repo / ".keynest").write_text(SETTINGS, encoding="utf-8")
@@ -217,6 +224,7 @@ def test_setup_is_atomic_and_redacted(repo: Path, capsys: pytest.CaptureFixture[
     assert "public default" in output.out and "optional, unset" in output.out
 
 
+@pytest.mark.integration
 def test_project_priority_and_failure(repo: Path) -> None:
     """Project commands reject a broken higher-priority section before fallback."""
     (repo / ".keynest").write_text(SETTINGS, encoding="utf-8")
@@ -230,6 +238,7 @@ def test_project_priority_and_failure(repo: Path) -> None:
     assert main(["doctor", "--no-repo"]) == 1
 
 
+@pytest.mark.integration
 def test_start_scoped_real_child(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -275,6 +284,7 @@ def test_start_scoped_real_child(
     assert [event.action for event in AuditLog().events()] == ["start"]
 
 
+@pytest.mark.integration
 def test_validation_and_empty_scope(repo: Path) -> None:
     """Empty tasks need no secret material and typed validators return fixed diagnostics."""
     assert Requirement(type="integer").problem("abc")
@@ -288,3 +298,21 @@ def test_validation_and_empty_scope(repo: Path) -> None:
         launch = Project.open(repo_context.RepoContext(repo), backend).prepare("docs")
         assert not launch.injected
         read.assert_not_called()
+
+
+def test_prepare_uses_only_declared_keys_without_starting_a_child(tmp_path: Path) -> None:
+    contract = parse_contract(
+        {
+            "folder": "demo",
+            "keys": {"TOKEN": {}, "UNUSED": {}},
+            "tasks": {"preview": {"command": ["python", "preview.py"], "keys": ["TOKEN"]}},
+        }
+    )
+    backend = Mock(backend_id="os-keyring")
+    backend.get_secret_map.return_value = SecretMap("os-keyring", "demo", "local", {"TOKEN": "demo", "UNUSED": "hide"})
+    project = Project(tmp_path, contract, backend, "demo", "local")
+    launch = project.prepare("preview")
+    assert launch.injected == ["TOKEN"]
+    assert "hide" not in launch.preview() and "UNUSED" not in launch.environment
+    with pytest.raises(ValueError, match="Unknown task"):
+        project.prepare("missing")

@@ -61,7 +61,7 @@ keynest health
 ```
 
 `health` performs a temporary write/read/delete round trip in the active OS keyring. To launch the desktop interface,
-run `keynest-gui`.
+run `keynest gui`.
 
 On Linux, Tkinter and the desktop credential service are often distribution packages rather than Python packages.
 Install your distribution's Tk support and use a logged-in Secret Service or KWallet session. Headless installations

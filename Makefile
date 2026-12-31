@@ -3,6 +3,9 @@ MAKEFLAGS += --no-print-directory
 export PYTHONUTF8 := 1
 
 PACKAGE := keynest
+ifeq ($(shell uname -s),Linux)
+TK_DISPLAY := $(if $(DISPLAY),,$(if $(shell command -v xvfb-run),xvfb-run -a))
+endif
 PYTHON_TARGETS := keynest tests
 PYLINT_MAIN_TARGETS := keynest
 PYLINT_TEST_TARGETS := tests
@@ -58,7 +61,7 @@ help:
 	@echo "  docs-check             All doc checks (docstrings + links + pydoctest)"
 	@echo "  docs-check-docstrings  interrogate docstring coverage"
 	@echo "  docs-check-pydoctest   pydoctest docstring example tests"
-	@echo "  docs-check-links       linkcheckMarkdown"
+	@echo "  docs-check-links       Check README links"
 	@echo "  griffe                 griffe API surface check (advisory)"
 	@echo "  build-docs             Build mkdocs documentation"
 	@echo ""
@@ -155,8 +158,10 @@ docs-check-pydoctest:
 		| grep -v "__init__" | grep -v "__main__" | grep -v "Unable to parse" || true
 
 docs-check-links:
-	@$(UV) run linkcheckMarkdown README.md || true
-	@$(UV) run mdformat --check README.md CHANGELOG.md docs/*.md || true
+	@page=$$(mktemp ./readme-check-XXXXXX.html); trap 'rm -f "$$page"' EXIT; \
+		"$(UV)" run python -X utf8 -m markdown README.md -f "$$page" && \
+		"$(UV)" tool run --no-build --python 3.13 --from linkchecker==10.6.0 linkchecker --check-extern --timeout=8 --recursion-level=1 "$$page"
+	@"$(UV)" run mdformat --check README.md CHANGELOG.md docs/*.md || true
 
 griffe:
 	@echo "=== griffe API surface check (advisory) ==="
@@ -226,18 +231,20 @@ smoke:
 	@$(UV) run bash scripts/basic_checks.sh
 
 test:
-	@$(UV) run pytest -q \
+	@$(TK_DISPLAY) $(UV) run pytest -q -m "not integration" --cov-fail-under=80 \
 		--cov=$(PACKAGE) \
 		--cov-report=html \
 		--junitxml=junit.xml \
 		--timeout=60
+	@$(TK_DISPLAY) $(UV) run pytest -q -m integration
 
 test-ci:
-	@$(UV) run pytest -q -n auto --dist=loadfile \
+	@$(TK_DISPLAY) $(UV) run pytest -q -m "not integration" --cov-fail-under=80 -n auto --dist=loadfile \
 		--cov=$(PACKAGE) \
 		--cov-report=xml \
 		--junitxml=junit.xml \
 		--timeout=60
+	@$(TK_DISPLAY) $(UV) run pytest -q -m integration
 
 tox:
 	@$(UV) run tox

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
+
 from keynest.services.clipboard import DEFAULT_CLEAR_SECONDS, ClipboardManager
 
 
+@pytest.mark.integration
 def test_copy_places_value_on_clipboard(tk_root):
     mgr = ClipboardManager(tk_root, clear_seconds=30)
     mgr.copy("hunter2")
@@ -22,6 +25,7 @@ def _clipboard_or_empty(root) -> str:
         return ""
 
 
+@pytest.mark.integration
 def test_clear_now_empties_clipboard(tk_root):
     mgr = ClipboardManager(tk_root, clear_seconds=30)
     mgr.copy("secret")
@@ -30,6 +34,7 @@ def test_clear_now_empties_clipboard(tk_root):
     assert _clipboard_or_empty(tk_root) == ""
 
 
+@pytest.mark.integration
 def test_auto_clear_fires_after_timeout(tk_root):
     cleared = []
     mgr = ClipboardManager(tk_root, clear_seconds=0)  # 0s -> fires on next event loop
@@ -39,6 +44,7 @@ def test_auto_clear_fires_after_timeout(tk_root):
     assert _clipboard_or_empty(tk_root) == ""
 
 
+@pytest.mark.integration
 def test_auto_clear_preserves_value_copied_afterwards(tk_root):
     mgr = ClipboardManager(tk_root, clear_seconds=0)
     mgr.copy("ours")
@@ -49,6 +55,7 @@ def test_auto_clear_preserves_value_copied_afterwards(tk_root):
     assert tk_root.clipboard_get() == "theirs"
 
 
+@pytest.mark.integration
 def test_second_copy_cancels_first_timer(tk_root):
     fired = []
     mgr = ClipboardManager(tk_root, clear_seconds=0)

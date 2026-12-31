@@ -1,4 +1,4 @@
-"""The keynest main window: a three-panel secret workbench."""
+"""The keynest main window: the desktop secret workbench."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import subprocess  # nosec
 import sys
 import threading
 import tkinter as tk
+from copy import deepcopy
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from keynest.backends.base import BackendError, SecretBackend
@@ -19,9 +20,9 @@ from keynest.services.aws_policy import generate_policy_json
 from keynest.services.clipboard import CLIPBOARD_WARNING, ClipboardManager
 from keynest.services.dotenv_parser import parse_dotenv_file, serialize_dotenv
 from keynest.services.index_store import IndexStore
-from keynest.ui.actions_panel import ActionsPanel
+from keynest.ui import theme
 from keynest.ui.aws_wizard import AwsWizardDialog
-from keynest.ui.dialogs import CodeViewerDialog, TextDialog
+from keynest.ui.dialogs import CodeViewerDialog, DraftDialog, TextDialog
 from keynest.ui.folder_panel import RAW_FOLDER, FolderPanel
 from keynest.ui.geometry import center_fraction
 from keynest.ui.project_dialog import ProjectDialog
@@ -62,11 +63,14 @@ class MainWindow(tk.Tk):
     """Top-level application window."""
 
     def __init__(self) -> None:
-        """Build the menu, three panels, and load the OS keyring backend."""
+        """Build the map browser and editor, then load the OS keyring backend."""
         super().__init__()
         self.title("keynest — Developer Secret Workbench")
         # Open at 75% of the screen, centered.
         center_fraction(self, 0.75)
+        theme.configure(self)
+        self.protocol("WM_DELETE_WINDOW", self._quit)
+        self.bind("<Control-s>", self.save_shortcut)
 
         self._backend_filter: BackendId | None = None
         self._show_all_os_creds = False
@@ -106,13 +110,11 @@ class MainWindow(tk.Tk):
             on_folder_select=self._folder_selected,
         )
         self._editor = SecretEditor(paned, on_save=self._save_map, on_copy_value=self._copy_value)
-        self._actions = self._build_actions(paned)
 
-        paned.add(self._folder_panel, weight=1)
+        paned.add(self._folder_panel, weight=0)
         paned.add(self._editor, weight=3)
-        paned.add(self._actions, weight=1)
 
-        self._status = ttk.Label(self, text="Ready", anchor="w", relief="sunken")
+        self._status = ttk.Label(self, text="Ready", anchor="w", style="Detail.TLabel", padding=(14, 5))
         self._status.pack(fill="x", side="bottom")
 
         self.refresh()
@@ -172,6 +174,7 @@ class MainWindow(tk.Tk):
         menubar.add_cascade(label="Tools", menu=tools_menu)
 
         code_menu = tk.Menu(menubar, tearoff=0)
+        code_menu.add_command(label="Show run command", command=self._run_command)
         code_menu.add_command(label="Generate code", command=self._generate_code)
         menubar.add_cascade(label="Code", menu=code_menu)
 
@@ -186,13 +189,51 @@ class MainWindow(tk.Tk):
 
     def _build_toolbar(self) -> None:
         """A thin toolbar with the most common, lowest-friction actions."""
-        toolbar = ttk.Frame(self, padding=(6, 4))
+        toolbar = ttk.Frame(self, padding=(16, 10), style="Hero.TFrame")
         toolbar.pack(fill="x")
-        ttk.Button(toolbar, text="+ Quick add password", command=self._quick_add_password).pack(side="left")
-        ttk.Button(toolbar, text="Paste .env", command=self._paste_env).pack(side="left", padx=6)
-        ttk.Separator(toolbar, orient="vertical").pack(side="left", fill="y", padx=6)
-        ttk.Button(toolbar, text="New map", command=self._new_map_default).pack(side="left")
-        ttk.Button(toolbar, text="Refresh", command=self.refresh).pack(side="left", padx=6)
+        theme.key_mark(toolbar).pack(side="left", padx=(0, 10))
+        ttk.Label(toolbar, text="Keynest", style="Brand.TLabel").pack(side="left")
+        ttk.Label(toolbar, text="Secret workbench", style="Subtitle.TLabel").pack(side="left", padx=12)
+        self.run_button = ttk.Button(
+            toolbar, text="Copy run command", style="Hero.TButton", command=self.copy_run_command
+        )
+        self.run_button.pack(side="right")
+        self.code_button = ttk.Button(toolbar, text="Generate code", style="Hero.TButton", command=self._generate_code)
+        self.code_button.pack(side="right", padx=8)
+        self.update_actions()
+
+    def update_actions(self) -> None:
+        """Enable map consumption commands for the open selection."""
+        stored = self._current_map is not None and self.pending_create is None
+        self.run_button.state(["!disabled" if stored else "disabled"])
+        self.code_button.state(["!disabled" if stored or self._current_raw else "disabled"])
+
+    def copy_run_command(self) -> None:
+        """Copy a shell invocation containing the map path and no secret values."""
+        if self._current_map is not None and self.pending_create is None:
+            self.clipboard_clear()
+            self.clipboard_append(codegen.bash_run(self._current_map).code)
+            self._set_status("Copied run command for " + self._current_map.path)
+
+    def save_shortcut(self, _event: tk.Event) -> str:
+        """Save the current draft via the same path as the Save button."""
+        if self._editor.dirty:
+            self._editor.save()
+        return "break"
+
+    def confirm_leave(self) -> bool:
+        """Resolve a draft before switching maps, changing storage, or quitting."""
+        if not self._editor.dirty:
+            return True
+        choice = DraftDialog(self, "Unsaved changes").result
+        if choice is None or (choice == "save" and not self._editor.save()):
+            self._folder_panel.highlight(self._current_map.ref if self._current_map else None)
+            return False
+        if choice == "discard":
+            self._current_map = None if self.pending_create else deepcopy(self._editor.saved)
+            self.pending_create = None
+            self._editor.load(self._current_map)
+        return True
 
     def _build_repo_banner(self) -> None:
         """Show a dismissible banner when a repo was detected on launch."""
@@ -201,20 +242,21 @@ class MainWindow(tk.Tk):
             return
         ctx = self._repo_ctx
         slug = ctx.slug or ctx.root.name
-        host = f" ({ctx.host})" if ctx.host else ""
-        ttk.Label(
-            self._repo_banner,
-            text=f"📂 Detected repo {slug}{host} — new secrets default to /{ctx.default_folder}",
-        ).pack(side="left")
         ttk.Button(self._repo_banner, text="Project dashboard…", command=self.open_project).pack(side="right", padx=6)
         ttk.Button(self._repo_banner, text="Use /default instead", command=self._disable_repo_default).pack(
             side="right"
         )
+        ttk.Label(
+            self._repo_banner,
+            text=f"Project   {slug}    ·    /{ctx.default_folder}",
+            style="Detail.TLabel",
+            padding=(14, 6),
+        ).pack(side="left")
         self._repo_banner.pack(fill="x")
 
     def open_project(self) -> None:
         """Open the dashboard for the detected checkout on the selected backend."""
-        if self._repo_ctx is not None:
+        if self._repo_ctx is not None and self.confirm_leave():
             ProjectDialog(self, self._repo_ctx, self._backend_for(self._active_backend_id()), self._on_quick_saved)
 
     def _effective_default_folder(self) -> str:
@@ -234,19 +276,6 @@ class MainWindow(tk.Tk):
             self._repo_banner.pack_forget()
         self._set_status("Repo default disabled; new secrets go to /default.")
         self.refresh()
-
-    def _build_actions(self, parent: tk.Misc) -> ActionsPanel:
-        actions = {
-            "Run command with secrets": self._run_command,
-            "Generate code": self._generate_code,
-            "---": lambda: None,
-            "Copy selected value": self._copy_selected_value,
-            "Generate AWS IAM policy": self._aws_policy,
-            "Import .env": self._import_env,
-            "Export .env (less safe)": self._export_env,
-            "Health check": self._health_check,
-        }
-        return ActionsPanel(parent, actions)
 
     # -- data refresh --------------------------------------------------------
 
@@ -273,9 +302,12 @@ class MainWindow(tk.Tk):
             select = self._repo_ctx.default_folder
             self._repo_preselect_pending = False
         self._folder_panel.set_data(sorted(folders), refs, raw, select=select)
+        if self._current_map:
+            self._folder_panel.highlight(self._current_map.ref)
+        self.update_actions()
         if not refs and not raw:
             self._set_status(
-                "No secret maps found. Use 'Quick add password' or 'Paste .env'. "
+                "No secret maps found. Choose New map, File > Quick add password, or File > Paste .env. "
                 "If you expected a map, see Help > Why is my list empty?"
             )
         elif raw:
@@ -300,8 +332,12 @@ class MainWindow(tk.Tk):
 
     def _select_raw_credential(self, cred: RawCredential) -> None:
         """Show a read-only OS credential's identifiers; never read its value."""
+        if not self.confirm_leave():
+            return
         self._current_map = None
+        self.pending_create = None
         self._current_raw = cred
+        self.update_actions()
         user = cred.username or "(no username)"
         self._editor.load_readonly(
             title=cred.service,
@@ -316,6 +352,16 @@ class MainWindow(tk.Tk):
 
     def _folder_selected(self, folder: str | None) -> None:
         """React to a folder selection; show a summary for the OS-creds folder."""
+        if self._current_map and folder == self._current_map.folder:
+            self._folder_panel.highlight(self._current_map.ref)
+            return
+        if not self.confirm_leave():
+            return
+        self.pending_create = None
+        self._current_map = None
+        self._current_raw = None
+        self._editor.load(None)
+        self.update_actions()
         if folder == RAW_FOLDER:
             count = len(self._folder_panel.raw_credentials())
             self._current_map = None
@@ -331,31 +377,47 @@ class MainWindow(tk.Tk):
             )
 
     def _change_backend_filter(self, backend_id: BackendId | None) -> None:
+        if not self.confirm_leave():
+            self._folder_panel.set_backend(self._backend_filter)
+            return
+        self.pending_create = self._current_map = None
+        self._current_raw = None
+        self._editor.load(None)
         self._backend_filter = backend_id
         self.refresh()
 
     # -- selection / save ----------------------------------------------------
 
     def _select_map(self, ref: SecretMapRef) -> None:
+        if self._current_map and self._current_map.ref == ref and self._editor.dirty:
+            return
+        if not self.confirm_leave():
+            return
         try:
             backend = self._backend_for(ref.backend)
-            self._current_map = backend.get_secret_map(ref.folder, ref.name)
+            self._current_map = deepcopy(backend.get_secret_map(ref.folder, ref.name))
+            self.pending_create = None
             self._current_raw = None
             self._editor.load(self._current_map)
+            self.update_actions()
+            self._folder_panel.highlight(ref)
             self._set_status(f"Loaded {ref.path}")
         except BackendError as exc:
+            self._folder_panel.highlight(self._current_map.ref if self._current_map else None)
             messagebox.showerror("Load failed", str(exc))
 
     def _new_map(self, folder: str) -> None:
         name = simpledialog.askstring("New secret map", "Name:", parent=self)
-        if not name:
+        if not name or not self.confirm_leave():
             return
         backend_id = self._backend_filter or "os-keyring"
         new_map = SecretMap(backend=backend_id, folder=folder, name=name)
         self.pending_create = new_map
         self._current_map = new_map
         self._current_raw = None
-        self._editor.load(new_map)
+        self._editor.load(new_map, new=True)
+        self._folder_panel.highlight(None)
+        self.update_actions()
         self._set_status(f"New map {new_map.path} (add keys, then Save)")
 
     def _active_backend_id(self) -> BackendId:
@@ -379,11 +441,15 @@ class MainWindow(tk.Tk):
         return self._effective_default_folder()
 
     def _quick_add_password(self) -> None:
+        if not self.confirm_leave():
+            return
         backend_id = self._active_backend_id()
         folder = self._target_folder()
         QuickAddPasswordDialog(self, self._backend_for(backend_id), backend_id, self._on_quick_saved, folder=folder)
 
     def _paste_env(self) -> None:
+        if not self.confirm_leave():
+            return
         backend_id = self._active_backend_id()
         folder = self._target_folder()
         PasteEnvDialog(
@@ -397,7 +463,7 @@ class MainWindow(tk.Tk):
     def _show_keyring_help(self) -> None:
         TextDialog(self, "Why is my list empty?", KEYRING_LISTING_NOTE)
 
-    def _save_map(self, secret_map: SecretMap) -> None:
+    def _save_map(self, secret_map: SecretMap) -> bool:
         try:
             backend = self._backend_for(secret_map.backend)
             if self.pending_create is secret_map:
@@ -409,11 +475,15 @@ class MainWindow(tk.Tk):
             self.refresh()
         except BackendError as exc:
             messagebox.showerror("Save failed", str(exc))
+            return False
+        return True
 
     def _delete_map(self, ref: SecretMapRef) -> None:
         if not messagebox.askyesno("Delete secret map", f"Delete {ref.path}? This cannot be undone."):
             return
         try:
+            if self._current_map and self._current_map.ref == ref and not self.confirm_leave():
+                return
             self._backend_for(ref.backend).delete_secret_map(ref.folder, ref.name)
             if self._current_map is not None and self._current_map.ref == ref:
                 self._current_map = None
@@ -431,7 +501,7 @@ class MainWindow(tk.Tk):
         if not new_name:
             return
         new_ref = SecretMapRef(ref.backend, new_folder, new_name)
-        if new_ref == ref:
+        if new_ref == ref or not self.confirm_leave():
             return
         try:
             self._backend_for(ref.backend).rename_secret_map(ref, new_ref)
@@ -445,7 +515,7 @@ class MainWindow(tk.Tk):
         new_name = simpledialog.askstring(
             "Duplicate secret map", "New name:", initialvalue=f"{ref.name}-copy", parent=self
         )
-        if not new_name:
+        if not new_name or not self.confirm_leave():
             return
         try:
             backend = self._backend_for(ref.backend)
@@ -469,24 +539,15 @@ class MainWindow(tk.Tk):
         self._clipboard.copy(value)
         self._set_status(f"Copied {key}; clears in {self._clipboard.clear_seconds}s. {CLIPBOARD_WARNING}")
 
-    def _copy_selected_value(self) -> None:
-        if (secret_map := self._require_current()) is None:
-            return
-        if not secret_map.values:
-            messagebox.showinfo("Copy", "This map has no keys.")
-            return
-        key = sorted(secret_map.values)[0]
-        self._copy_value(key, str(secret_map.values[key]))
-
     def _run_command(self) -> None:
         if (secret_map := self._require_current()) is None:
             return
-        path = codegen.run_target(secret_map)
+        command = codegen.bash_run(secret_map).code
         TextDialog(
             self,
             "Run command with secrets",
             "Run from your terminal so secrets stay in the child process only:\n\n"
-            f"    keynest run {path} -- python app.py\n\n"
+            f"    {command}\n\n"
             "This injects the map into the subprocess environment without writing\n"
             "secrets to disk or printing them.",
         )
@@ -523,7 +584,7 @@ class MainWindow(tk.Tk):
         if conflicts and not messagebox.askyesno("Replace keys?", ", ".join(conflicts), default="no"):
             return
         quick.merge_values(secret_map, result.values, force=True)
-        self._editor.load(secret_map)
+        self._editor.refresh_rows()
         self._set_status(f"Imported {len(result.values)} key(s). Review, then Save.")
 
     def _export_env(self) -> None:
@@ -693,8 +754,9 @@ class MainWindow(tk.Tk):
         self._status.configure(text=text)
 
     def _quit(self) -> None:
-        self._clipboard.clear_now()
-        self.destroy()
+        if self.confirm_leave():
+            self._clipboard.clear_now()
+            self.destroy()
 
 
 def run() -> None:
