@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "tag": "v0.2.0",
+  "version": "0.2.0",
+  "base_sha": "3650b07685c5e885aba8a815c423b4a6c7fcb4ba",
+  "component": "default",
+  "repository": "matthewdeanmartin/keynest",
+  "release_id": null,
+  "tag_sha": "",
+  "changelog": "CHANGELOG.md",
+  "version_files": [
+    "pyproject.toml",
+    "keynest/__about__.py",
+    "uv.lock"
+  ]
+}
