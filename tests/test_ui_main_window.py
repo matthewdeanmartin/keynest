@@ -396,6 +396,7 @@ def test_check_updates_failure_is_reported_not_raised(window, monkeypatch):
 def test_open_credential_manager_does_not_block_the_ui(window, monkeypatch):
     """The launcher must fire-and-forget: rundll32 stays alive until the
     Credential Manager dialog is closed, so waiting on it freezes the mainloop."""
+    monkeypatch.setenv("SYSTEMROOT", r"D:\Windows Test")
     launched: list[list[str]] = []
     monkeypatch.setattr("keynest.ui.main_window.subprocess.Popen", lambda argv, **kw: launched.append(argv))
     monkeypatch.setattr(
@@ -403,7 +404,7 @@ def test_open_credential_manager_does_not_block_the_ui(window, monkeypatch):
         lambda *a, **k: pytest.fail("subprocess.run waits for rundll32 to exit and freezes the Tk mainloop"),
     )
     window._open_credential_manager()
-    assert launched and launched[0][0].lower().endswith("\\rundll32.exe")
+    assert launched == [[r"D:\Windows Test\System32\rundll32.exe", "keymgr.dll,KRShowKeyMgr"]]
 
 
 def test_open_credential_manager_reports_launch_failure(window, monkeypatch):

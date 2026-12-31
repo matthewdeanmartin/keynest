@@ -8,6 +8,7 @@ import sys
 import threading
 import tkinter as tk
 from copy import deepcopy
+from pathlib import PureWindowsPath
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from keynest.backends.base import BackendError, SecretBackend
@@ -743,7 +744,8 @@ class MainWindow(tk.Tk):
         try:
             # Popen, not run(): rundll32 stays alive until the Credential
             # Manager dialog is closed, and waiting here freezes the Tk mainloop.
-            rundll32 = os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "rundll32.exe")
+            system_root = PureWindowsPath(os.environ.get("SYSTEMROOT", r"C:\Windows"))
+            rundll32 = str(system_root / "System32" / "rundll32.exe")
             subprocess.Popen([rundll32, "keymgr.dll,KRShowKeyMgr"])  # pylint: disable=consider-using-with  # nosec B603
         except OSError as exc:
             messagebox.showerror("Credential Manager", f"Could not open Credential Manager:\n{exc}")
